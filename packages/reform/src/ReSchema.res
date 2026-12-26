@@ -42,6 +42,12 @@ module Make = (Lenses: Lenses) => {
 
     type schema = array<t>
 
+    type nestedValidate<'value, 'schema, 'field> = (
+      ~i18n: ReSchemaI18n.t=?,
+      'value,
+      'schema,
+    ) => recordValidationState<'field>
+
     let schema = validations => Array.concatMany([], validations)
 
     let mergeValidators = validations => {
@@ -54,6 +60,43 @@ module Make = (Lenses: Lenses) => {
     }
 
     let custom = (predicate, field) => [Custom({field, predicate})]
+
+    let nestedResult = (~error, result): fieldState =>
+      switch result {
+      | Valid => Valid
+      | Errors(_) => Error(error->Option.getOr("Invalid"))
+      }
+
+    let nested = (~error=?, ~schema, ~validate: nestedValidate<'value, 'schema, 'field>, field) =>
+      custom(values => nestedResult(~error, validate(Lenses.get(values, field), schema)), field)
+
+    let nestedOption = (
+      ~error=?,
+      ~schema,
+      ~validate: nestedValidate<'value, 'schema, 'field>,
+      field,
+    ) => custom(values =>
+        switch Lenses.get(values, field) {
+        | None => Valid
+        | Some(value) => nestedResult(~error, validate(value, schema))
+        }
+      , field)
+
+    let nestedArray = (
+      ~error=?,
+      ~schema,
+      ~validate: nestedValidate<'value, 'schema, 'field>,
+      field,
+    ) => custom(values =>
+        Lenses.get(values, field)->Array.some(item =>
+          switch validate(item, schema) {
+          | Errors(_) => true
+          | Valid => false
+          }
+        )
+          ? nestedResult(~error, Errors([]))
+          : Valid
+      , field)
 
     let true_ = (~error=?, field) => [True({field, error})]
 
@@ -149,12 +192,7 @@ module Make = (Lenses: Lenses) => {
       (Field(field), value >= min ? Valid : Error(error->Option.getOr(i18n.floatMin(~value, ~min))))
     | Validation.FloatMax({field, max, error}) =>
       let value = Lenses.get(values, field)
-      (
-        Field(field),
-        Lenses.get(values, field) <= max
-          ? Valid
-          : Error(error->Option.getOr(i18n.floatMax(~value, ~max))),
-      )
+      (Field(field), value <= max ? Valid : Error(error->Option.getOr(i18n.floatMax(~value, ~max))))
     | Validation.Email({field, error}) =>
       let value = Lenses.get(values, field)
       (
@@ -194,43 +232,28 @@ module Make = (Lenses: Lenses) => {
     | Validation.Custom({field, predicate}) => (Field(field), predicate(values))
     }
 
+  let fieldOfValidator = validator =>
+    switch validator {
+    | Validation.False({field}) => Field(field)
+    | Validation.True({field}) => Field(field)
+    | Validation.IntMin({field}) => Field(field)
+    | Validation.IntMax({field}) => Field(field)
+    | Validation.FloatMin({field}) => Field(field)
+    | Validation.FloatMax({field}) => Field(field)
+    | Validation.Email({field}) => Field(field)
+    | Validation.NoValidation({field}) => Field(field)
+    | Validation.StringNonEmpty({field}) => Field(field)
+    | Validation.StringRegExp({field}) => Field(field)
+    | Validation.StringMin({field}) => Field(field)
+    | Validation.StringMax({field}) => Field(field)
+    | Validation.Custom({field}) => Field(field)
+    }
+
   let getFieldValidator = (~validators, ~fieldName) =>
-    validators->Array.find(validator =>
-      switch validator {
-      | Validation.False({field}) => Field(field) == fieldName
-      | Validation.True({field}) => Field(field) == fieldName
-      | Validation.IntMin({field}) => Field(field) == fieldName
-      | Validation.IntMax({field}) => Field(field) == fieldName
-      | Validation.FloatMin({field}) => Field(field) == fieldName
-      | Validation.FloatMax({field}) => Field(field) == fieldName
-      | Validation.Email({field}) => Field(field) == fieldName
-      | Validation.NoValidation({field}) => Field(field) == fieldName
-      | Validation.StringNonEmpty({field}) => Field(field) == fieldName
-      | Validation.StringRegExp({field}) => Field(field) == fieldName
-      | Validation.StringMin({field}) => Field(field) == fieldName
-      | Validation.StringMax({field}) => Field(field) == fieldName
-      | Validation.Custom({field}) => Field(field) == fieldName
-      }
-    )
+    validators->Array.find(validator => fieldOfValidator(validator) == fieldName)
 
   let getFieldValidators = (~validators, ~fieldName) =>
-    validators->Array.filter(validator =>
-      switch validator {
-      | Validation.False({field}) => Field(field) == fieldName
-      | Validation.True({field}) => Field(field) == fieldName
-      | Validation.IntMin({field}) => Field(field) == fieldName
-      | Validation.IntMax({field}) => Field(field) == fieldName
-      | Validation.FloatMin({field}) => Field(field) == fieldName
-      | Validation.FloatMax({field}) => Field(field) == fieldName
-      | Validation.Email({field}) => Field(field) == fieldName
-      | Validation.NoValidation({field}) => Field(field) == fieldName
-      | Validation.StringNonEmpty({field}) => Field(field) == fieldName
-      | Validation.StringRegExp({field}) => Field(field) == fieldName
-      | Validation.StringMin({field}) => Field(field) == fieldName
-      | Validation.StringMax({field}) => Field(field) == fieldName
-      | Validation.Custom({field}) => Field(field) == fieldName
-      }
-    )
+    validators->Array.filter(validator => fieldOfValidator(validator) == fieldName)
 
   let validateOne = (
     ~field: field,
