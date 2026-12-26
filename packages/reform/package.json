@@ -32,9 +32,6 @@
   "publishConfig": {
     "access": "public"
   },
-  "dependencies": {
-    "rescript-react-update": "github:freddy03h/rescript-react-update#use-stdlib"
-  },
   "peerDependencies": {
     "@rescript/react": ">=0.15.0",
     "react": ">=19.2.0",

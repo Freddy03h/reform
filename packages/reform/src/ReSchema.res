@@ -6,10 +6,16 @@ module type Lenses = {
   let set: (state, field<'a>, 'a) => state
 }
 
+// Path of a nested value, relative to the field that contains it
+type segment =
+  | Name(string)
+  | Index(int)
+
+type path = array<segment>
+
 type childFieldError = {
+  path: path,
   error: string,
-  index: int,
-  name: string,
 }
 
 type fieldState =
@@ -17,12 +23,26 @@ type fieldState =
   | NestedErrors(array<childFieldError>)
   | Error(string)
 
+// Result of a rule at a given place: `None` means valid
+type pathState = {
+  path: path,
+  error: option<string>,
+}
+
 type recordValidationState<'a> =
   | Valid
   | Errors(array<('a, string)>)
 
 module Make = (Lenses: Lenses) => {
   type rec field = Field(Lenses.field<'a>): field
+
+  // A constructor without argument compiles to its name: `Title` is "Title"
+  external lensName: Lenses.field<'a> => string = "%identity"
+
+  let fieldName = field =>
+    switch field {
+    | Field(field) => lensName(field)
+    }
 
   module Validation = {
     type rec t =
@@ -39,14 +59,19 @@ module Make = (Lenses: Lenses) => {
       | Custom({field: Lenses.field<'a>, predicate: Lenses.state => fieldState}): t
       | True({field: Lenses.field<bool>, error: option<string>}): t
       | False({field: Lenses.field<bool>, error: option<string>}): t
+      | Nested({
+          field: Lenses.field<'a>,
+          error: option<string>,
+          check: (~i18n: ReSchemaI18n.t, 'a) => array<pathState>,
+        }): t
 
     type schema = array<t>
 
-    type nestedValidate<'value, 'schema, 'field> = (
+    type nestedCheck<'value, 'schema> = (
       ~i18n: ReSchemaI18n.t=?,
       'value,
       'schema,
-    ) => recordValidationState<'field>
+    ) => array<pathState>
 
     let schema = validations => Array.concatMany([], validations)
 
@@ -61,42 +86,45 @@ module Make = (Lenses: Lenses) => {
 
     let custom = (predicate, field) => [Custom({field, predicate})]
 
-    let nestedResult = (~error, result): fieldState =>
-      switch result {
-      | Valid => Valid
-      | Errors(_) => Error(error->Option.getOr("Invalid"))
-      }
-
-    let nested = (~error=?, ~schema, ~validate: nestedValidate<'value, 'schema, 'field>, field) =>
-      custom(values => nestedResult(~error, validate(Lenses.get(values, field), schema)), field)
-
-    let nestedOption = (
+    // Validates a part of the field when it exists, such as the case of a variant.
+    // `error` is added on the field itself when its content is invalid.
+    let nestedCase = (
       ~error=?,
       ~schema,
-      ~validate: nestedValidate<'value, 'schema, 'field>,
+      ~validate: nestedCheck<'value, 'schema>,
+      ~get: 'a => option<'value>,
       field,
-    ) => custom(values =>
-        switch Lenses.get(values, field) {
-        | None => Valid
-        | Some(value) => nestedResult(~error, validate(value, schema))
-        }
-      , field)
+    ) => [
+      Nested({
+        field,
+        error,
+        check: (~i18n, value) =>
+          switch get(value) {
+          | None => []
+          | Some(value) => validate(~i18n, value, schema)
+          },
+      }),
+    ]
 
-    let nestedArray = (
-      ~error=?,
-      ~schema,
-      ~validate: nestedValidate<'value, 'schema, 'field>,
-      field,
-    ) => custom(values =>
-        Lenses.get(values, field)->Array.some(item =>
-          switch validate(item, schema) {
-          | Errors(_) => true
-          | Valid => false
-          }
-        )
-          ? nestedResult(~error, Errors([]))
-          : Valid
-      , field)
+    let nested = (~error=?, ~schema, ~validate, field) =>
+      nestedCase(~error?, ~schema, ~validate, ~get=value => Some(value), field)
+
+    let nestedOption = (~error=?, ~schema, ~validate, field) =>
+      nestedCase(~error?, ~schema, ~validate, ~get=value => value, field)
+
+    let nestedArray = (~error=?, ~schema, ~validate: nestedCheck<'value, 'schema>, field) => [
+      Nested({
+        field,
+        error,
+        check: (~i18n, items) =>
+          items->Array.flatMapWithIndex((item, index) =>
+            validate(~i18n, item, schema)->Array.map(state => {
+              ...state,
+              path: [Index(index)]->Array.concat(state.path),
+            })
+          ),
+      }),
+    ]
 
     let true_ = (~error=?, field) => [True({field, error})]
 
@@ -230,6 +258,18 @@ module Make = (Lenses: Lenses) => {
           : Error(error->Option.getOr(i18n.stringMax(~value, ~max))),
       )
     | Validation.Custom({field, predicate}) => (Field(field), predicate(values))
+    | Validation.Nested({field, error, check}) =>
+      let states = check(~i18n, Lenses.get(values, field))
+      let errors =
+        states->Array.filterMap(({path, error}) =>
+          error->Option.map((error): childFieldError => {path, error})
+        )
+      let own = switch error {
+      | Some(error) if errors->Array.length > 0 => [({path: [], error}: childFieldError)]
+      | _ => []
+      }
+      let all = own->Array.concat(errors)
+      (Field(field), all->Array.length > 0 ? NestedErrors(all) : Valid)
     }
 
   let fieldOfValidator = validator =>
@@ -247,47 +287,58 @@ module Make = (Lenses: Lenses) => {
     | Validation.StringMin({field}) => Field(field)
     | Validation.StringMax({field}) => Field(field)
     | Validation.Custom({field}) => Field(field)
+    | Validation.Nested({field}) => Field(field)
     }
 
-  let getFieldValidator = (~validators, ~fieldName) =>
-    validators->Array.find(validator => fieldOfValidator(validator) == fieldName)
-
-  let getFieldValidators = (~validators, ~fieldName) =>
-    validators->Array.filter(validator => fieldOfValidator(validator) == fieldName)
-
-  let validateOne = (
-    ~field: field,
-    ~values,
-    ~i18n=ReSchemaI18n.default,
-    schema: Validation.schema,
-  ) => {
-    getFieldValidators(~validators=schema, ~fieldName=field)
-    ->Array.map(validator => validateField(~validator, ~values, ~i18n))
-    ->Array.find(validation => {
-      switch validation {
-      | (_, Error(_)) => true
-      | _ => false
-      }
+  let schemaFields = (schema: Validation.schema) =>
+    schema->Array.reduce([], (fields, validator) => {
+      let field = fieldOfValidator(validator)
+      fields->Array.some(other => fieldName(other) == fieldName(field))
+        ? fields
+        : fields->Array.concat([field])
     })
-  }
 
-  let validateFields = (~fields, ~values, ~i18n, schema: Validation.schema) => {
-    Array.map(fields, field =>
-      getFieldValidator(~validators=schema, ~fieldName=field)->Option.map(validator =>
-        validateField(~validator, ~values, ~i18n)
+  // Applies every rule of the field. The first error wins on the field itself, and the errors of
+  // its content keep their path.
+  let checkField = (~i18n=ReSchemaI18n.default, field, values, schema: Validation.schema): array<
+    pathState,
+  > => {
+    let name = fieldName(field)
+    let errors =
+      schema
+      ->Array.filter(validator => fieldName(fieldOfValidator(validator)) == name)
+      ->Array.flatMap((validator): array<childFieldError> =>
+        switch validateField(~validator, ~values, ~i18n) {
+        | (_, Valid) => []
+        | (_, Error(error)) => [{path: [], error}]
+        | (_, NestedErrors(errors)) => errors
+        }
       )
+    let own = errors->Array.find(({path}) => path->Array.length == 0)
+    let children = errors->Array.filter(({path}) => path->Array.length > 0)
+
+    [{path: [Name(name)], error: own->Option.map(({error}) => error)}]->Array.concat(
+      children->Array.map(({path, error}) => {
+        path: [Name(name)]->Array.concat(path),
+        error: Some(error),
+      }),
     )
   }
+
+  let check = (~i18n=ReSchemaI18n.default, values, schema: Validation.schema) =>
+    schema->schemaFields->Array.flatMap(field => checkField(~i18n, field, values, schema))
+
+  let isValid = (states: array<pathState>) => states->Array.every(({error}) => error == None)
 
   let validate = (~i18n=ReSchemaI18n.default, values: Lenses.state, schema: Validation.schema) => {
-    let validationList = schema->Array.map(validator => validateField(~validator, ~values, ~i18n))
-
-    let errors = validationList->Array.filterMap(((field, fieldState)) =>
-      switch fieldState {
-      | Error(string) => Some((field, string))
-      | _ => None
-      }
-    )
+    let errors =
+      schema
+      ->schemaFields
+      ->Array.filterMap(field =>
+        checkField(~i18n, field, values, schema)
+        ->Array.findMap(({error}) => error)
+        ->Option.map(error => (field, error))
+      )
 
     Array.length(errors) > 0 ? Errors(errors) : Valid
   }

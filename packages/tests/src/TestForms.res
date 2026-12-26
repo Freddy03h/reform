@@ -40,8 +40,8 @@ module Parent = {
     open Validation
     schema([
       nonEmpty(~error="title required", Title),
-      nestedOption(~schema=Child.schema, ~validate=Child.ReSchema.validate, Child),
-      nestedArray(~schema=Child.schema, ~validate=Child.ReSchema.validate, Items),
+      nestedOption(~schema=Child.schema, ~validate=Child.ReSchema.check, Child),
+      nestedArray(~schema=Child.schema, ~validate=Child.ReSchema.check, Items),
     ])
   }
 
@@ -52,7 +52,7 @@ module Parent = {
     let make = (
       ~initialState,
       ~schema=schema,
-      ~onSubmit=_ => (),
+      ~onSubmit=async _ => Ok(),
       ~onSubmitFail=_ => (),
       ~validationStrategy=ReForm.OnDemand,
       ~children,
