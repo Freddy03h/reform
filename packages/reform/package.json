@@ -1,42 +1,48 @@
 {
-  "name": "@rescriptbr/reform",
-  "version": "12.1.0",
-  "description": "Reasonably making forms with ReScript and React sound good",
-  "repository": "git@github.com:reasonbr/reform.git",
-  "homepage": "https://github.com/reasonbr/reform#readme",
-  "bugs": "https://github.com/reasonbr/reform/issues",
+  "name": "@freddy03h/reform",
+  "version": "13.0.0-alpha.0",
+  "description": "Type-safe forms for ReScript and React",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Freddy03h/reform.git",
+    "directory": "packages/reform"
+  },
+  "bugs": "https://github.com/Freddy03h/reform/issues",
+  "homepage": "https://github.com/Freddy03h/reform#readme",
+  "author": "Gabriel Rubens <fakenickels.dev>",
+  "maintainers": [
+    "Freddy Harris (https://github.com/Freddy03h)"
+  ],
   "keywords": [
-    "reason",
-    "bucklescript",
+    "rescript",
     "react",
     "form",
-    "rescript",
-    "rescript-react",
-    "rescript-forms",
-    "rescript-react-forms",
-    "rescript-reform",
+    "forms",
+    "validation",
     "reform"
   ],
-  "author": "Gabriel Rubens <fakenickels.dev>",
-  "license": "MIT",
-  "peerDependencies": {
-    "@rescript/react": "^0.12.0",
-    "rescript": "^11.0.0"
-  },
-  "devDependencies": {
-    "@rescript/react": "^0.12.0",
-    "rescript": "^11.0.0"
-  },
-  "scripts": {
-    "start": "yarn res:watch",
-    "res:clean": "rescript clean",
-    "res:build": "yarn res:clean; rescript build",
-    "res:watch": "yarn res:clean; rescript build -w",
-    "res:setup": "yarn rescript build"
+  "files": [
+    "/src/**/*.res",
+    "/rescript.json",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
-    "@rescriptbr/reschema": "^3.0.3",
-    "rescript": "^11.0.0",
-    "rescript-react-update": "5.0.2"
+    "rescript-react-update": "github:freddy03h/rescript-react-update#use-stdlib"
+  },
+  "peerDependencies": {
+    "@rescript/react": ">=0.15.0",
+    "react": ">=19.2.0",
+    "rescript": ">=12.0.0"
+  },
+  "devDependencies": {
+    "@rescript/react": "^0.15.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

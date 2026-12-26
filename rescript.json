@@ -1,0 +1,16 @@
+{
+  "name": "reform-monorepo",
+  "jsx": {
+    "version": 4,
+    "mode": "automatic"
+  },
+  "sources": [],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": [
+    "@freddy03h/reform"
+  ]
+}

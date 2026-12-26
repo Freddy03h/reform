@@ -1,0 +1,22 @@
+{
+  "name": "@freddy03h/reform",
+  "jsx": {
+    "version": 4,
+    "mode": "automatic"
+  },
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "dependencies": ["@rescript/react", "rescript-react-update"],
+  "warnings": {
+    "number": "-26-27"
+  }
+}
