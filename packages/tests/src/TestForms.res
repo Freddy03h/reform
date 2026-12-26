@@ -11,12 +11,9 @@ module Child = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let schema = {
-    open Validation
-    schema([nonEmpty(~error="name required", Name)])
-  }
-
-  let nested = makeNested(schema)
+  let parse = parser((values, {check}) =>
+    check(Name, Rule.nonEmpty->Rule.withError("name required"))->Option.map(_ => values)
+  )
 
   let empty = {name: "", note: "", tags: []}
 }
@@ -34,14 +31,16 @@ module Parent = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let schema = {
-    open Validation
-    schema([
-      nonEmpty(~error="title required", Title),
-      nestedOption(Child.nested.check, Child),
-      nestedArray(Child.nested.check, Items),
-    ])
-  }
+  let parse = parser((values, {check}) =>
+    switch (
+      check(Title, Rule.nonEmpty->Rule.withError("title required")),
+      check(Child, Rule.optional(Child.parse)),
+      check(Items, Rule.list(Child.parse)),
+    ) {
+    | (Some(_), Some(_), Some(_)) => Some(values)
+    | _ => None
+    }
+  )
 
   let empty = {title: "", subtitle: "", child: None, items: []}
 
@@ -49,13 +48,13 @@ module Parent = {
     @react.component
     let make = (
       ~initialState,
-      ~schema=schema,
+      ~parse=parse,
       ~onSubmit=async _ => Ok(),
       ~onSubmitFail=_ => (),
       ~validationStrategy=ReForm.OnDemand,
       ~children,
     ) => {
-      let form = use(~initialState, ~schema, ~onSubmit, ~onSubmitFail, ~validationStrategy)
+      let form = use(~initialState, ~parse, ~onSubmit, ~onSubmitFail, ~validationStrategy)
       <Provider value=form> {children} </Provider>
     }
   }
