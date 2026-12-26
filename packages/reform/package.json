@@ -9,7 +9,7 @@
     "directory": "packages/reform"
   },
   "bugs": "https://github.com/Freddy03h/reform/issues",
-  "homepage": "https://github.com/Freddy03h/reform#readme",
+  "homepage": "https://freddy03h.github.io/reform/",
   "author": "Gabriel Rubens <fakenickels.dev>",
   "maintainers": [
     "Freddy Harris (https://github.com/Freddy03h)"
@@ -41,5 +41,8 @@
     "@rescript/react": "^0.15.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "scripts": {
+    "prepack": "cp ../../README.md ."
   }
 }

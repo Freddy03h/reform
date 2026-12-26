@@ -1,73 +1,84 @@
-[![All Contributors](https://img.shields.io/badge/all_contributors-13-orange.svg?style=flat-square)](#contributors)
-[![npm version](https://badge.fury.io/js/@rescriptbr%2Freform.svg)](https://badge.fury.io/js/@rescriptbr%2Freform)
 <p align="center">
-  <img src="./assets/logo.svg" /> 
-  <br />
+  <img src="https://raw.githubusercontent.com/Freddy03h/reform/master/assets/logo.svg" alt="ReForm: reasonably making forms sound good" />
 </p>
-<p align="center">
-  <a href="https://reform.rescriptbrasil.org">Documentation</a> • 
-  <a target="_blank" href="https://reform.rescriptbrasil.org/docs/installation">Installation</a> • 
-  <a target="_blank" href="https://reform.rescriptbrasil.org/docs/getting-started">Getting started</a> •  
-  <a target="_blank" href="https://reform-demo.rescriptbrasil.org">Live demo</a>
-</p>
-<br/>
 
-## Installation 📦
+# @freddy03h/reform
 
+Type-safe forms for ReScript and React.
 
-```
-yarn add @rescriptbr/reform @rescriptbr/reschema
-```
+Maintained fork of the unmaintained [rescriptbr/reform](https://github.com/rescriptbr/reform),
+rewritten for **ReScript 12 and React 19**. It keeps the idea of ReForm, a type-safe field for each
+value, and [changes what surrounds it](https://freddy03h.github.io/reform/docs/guides/migrating).
 
-Then add it to bsconfig.json
+**[Documentation](https://freddy03h.github.io/reform/)** ·
+[Getting started](https://freddy03h.github.io/reform/docs/getting-started) ·
+[Twenty use cases](https://freddy03h.github.io/reform/docs/use-cases) ·
+[API](https://freddy03h.github.io/reform/docs/api)
 
-```
-"bs-dependencies": [
- "@rescriptbr/reform",
- "@rescriptbr/reschema"
-]
+## Install
+
+```sh
+npm install @freddy03h/reform
+npm install --save-dev @freddy03h/lenses-ppx
 ```
 
-Then add lenses-ppx
+Add to `rescript.json`:
 
-```
-yarn add lenses-ppx -D
-```
-
-And update your bsconfig.json with `ppx-flags`
-
-```
-"ppx-flags": [
- "lenses-ppx/ppx"
-]
+```json
+{
+  "dependencies": ["@rescript/react", "@freddy03h/reform"],
+  "ppx-flags": ["@freddy03h/lenses-ppx/ppx"]
+}
 ```
 
-</details>
+## Usage
 
-## Why? 💡
+```rescript
+module Form = {
+  module Lenses = %lenses(type state = {email: string, password: string})
+  include Lenses
+  include ReForm.Make(Lenses)
 
-As you might know, you can use any existing React / JavaScript libraries with ReScript, including form libraries like Formik, react-hook-form, Final Form, since you install or create bindings for these libraries. ReForm is not a set of bindings for an existing form library, it was created from scratch to use with ReScript and React.
+  let parse = rules(_ => [On(Email, Rule.email), On(Password, Rule.nonEmpty)])
+}
 
-Code that deals with strongly typed forms can quickly become walls of repeated text. We created ReForm to be both deadly simple and to make forms sound good leveraging ReScript's powerful typesytem. Even the schemas we use are nothing more than constructors built-in in the language itself with a small size footprint.
+@react.component
+let make = () => {
+  let form = Form.use(
+    ~initialState={email: "", password: ""},
+    ~parse=Form.parse,
+    ~onSubmit=async values => {
+      await Api.logIn(values)
+      Ok()
+    },
+  )
 
-## Features ⚡
+  <Form.Provider value=form>
+    <form onSubmit=form.onSubmit>
+      <Form.Field field=Email render={MyInputs.text(~label="Email")} />
+      <Form.Field field=Password render={MyInputs.password(~label="Password")} />
+      <MyInputs.Submit />
+    </form>
+  </Form.Provider>
+}
+```
 
-- Hook API
-- Schema API
-- Type safe, `handleChange` properly infers the value of the field it is handling
-- Context Provider
-- Field component
-- Validation strategy, OnDemand and OnChange
+ReForm does not come with inputs. You write yours once, and they fit every form.
 
-## Alternatives 🔥
+- Rules check and convert: the server function receives a `float`, not a string.
+- Forms nest in records, options, variants and lists, and know nothing about where they are used.
+- Errors always match the values, and follow the items of a list.
+- A keystroke renders one input, whatever the size of the form.
 
-- [Formality](https://github.com/alexfedoseev/re-formality)
+## Development
 
-## Support 🚀
+```sh
+npm install
+npm test                    # compiles, then runs the tests
+npm start -w website        # the documentation, after a first `npm run build`
+```
 
-🌍 We usually hang out at https://forum.rescript-lang.org/ so feel free to ask anything there.
-
-🇧🇷 🇵🇹  Se você é Brasileiro, Português ou fala português, você pode entrar contato através do discord do [ReScriptBR](http://discord.com/invite/SSDMNYQ).
+`packages/examples` holds the forms shown in the documentation. The tests use them through the page.
 
 ## Contributors ✨
 

@@ -4,3 +4,4 @@ lib/
 *.log
 *.tgz
 .DS_Store
+packages/reform/README.md

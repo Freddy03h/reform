@@ -3,6 +3,35 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 13.0.0-alpha.0 (unreleased)
+
+First version of the fork, as `@freddy03h/reform`. See the
+[migration guide](https://freddy03h.github.io/reform/docs/guides/migrating).
+
+### Breaking changes
+
+- Requires ReScript 12, React 19.2 and `@rescript/react` 0.15.
+- ReSchema is gone: `rules` lists the checks of a form, `parser` also converts its values.
+- `onSubmit` returns a promise of a `result`. The form is `Submitting` until then.
+- Values and status are read with `useWatch` and `useStatus`. The component that calls `use` no
+  longer renders on every change.
+- Errors are shown from the first submit by default.
+
+### Added
+
+- Nested forms: `nestedField`, `nestedOptionField`, `nestedCaseField` and `nestedArrayField`.
+- Errors of the server on their field, and `addErrors` for a check made while typing.
+- `onSuccess`, and `resetForm(~values)`.
+- `useErrors`, and a stable `name` for each field.
+- `useItemKeys` for lists of plain values.
+- `validateExcept` for forms in steps.
+- Rendering on the server.
+
+### Fixed
+
+- `isDirty` is false again once the original values are back.
+- `Submitting` is no longer replaced by `Valid` before the server answers.
+
 ## [10.0.3](https://github.com/Astrocoders/reform/compare/bs-reform@10.0.2...bs-reform@10.0.3) (2021-01-07)
 
 **Note:** Version bump only for package bs-reform
