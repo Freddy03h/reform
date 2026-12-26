@@ -1,0 +1,98 @@
+---
+title: Rules and conversions
+description: "Check the input, and turn it into what your server expects."
+---
+
+A rule is a function. It receives a value and returns either the value to use, or errors:
+
+```rescript
+let positive: ReForm.Rule.t<float, float> = price =>
+  price > 0. ? Ok(price) : ReForm.Rule.error("Must be more than 0")
+```
+
+`Rule.ensure` writes the same thing shorter:
+
+```rescript
+let positive = ReForm.Rule.ensure(price => price > 0., "Must be more than 0")
+```
+
+## Sending what was typed: `rules`
+
+When the values are sent as they are, list the rules. The function receives all the values, so a
+rule can depend on another field.
+
+```rescript
+module Password = {
+  module Lenses = %lenses(type state = {password: string, confirmation: string})
+  include Lenses
+  include ReForm.Make(Lenses)
+
+  let parse = rules(({password}) => [
+    On(Password, Rule.nonEmpty),
+    On(Confirmation, Rule.ensure(value => value == password, "The passwords differ")),
+  ])
+}
+```
+
+Errors always follow the values: when `password` changes, the error of `confirmation` is computed
+again. Nothing to declare for that.
+
+## Sending something else: `parser`
+
+An input holds a string, but your server wants a number. `parser` gives you `check`, which returns
+the converted value of a field, or `None` after noting its error.
+
+```rescript
+type product = {name: string, price: float, stock: option<int>}
+
+module Product = {
+  module Lenses = %lenses(type state = {name: string, price: string, stock: string})
+  include Lenses
+  include ReForm.Make(Lenses)
+
+  let parse = parser((_, {check}) =>
+    switch (
+      check(Name, Rule.nonEmpty),
+      check(Price, Rule.float->Rule.andThen(positive)),
+      check(Stock, Rule.blank(Rule.int)),
+    ) {
+    | (Some(name), Some(price), Some(stock)) => Some({name, price, stock}: product)
+    | _ => None
+    }
+  )
+}
+```
+
+`onSubmit` then receives a `product`. The compiler refuses to send a price that was never checked:
+there is no `Float.fromString(…)->Option.getOrThrow` left to write.
+
+Check every field before the `switch`, as above, so that the user sees every error at once.
+
+## Rules that come with ReForm
+
+| Rule | Accepts | Gives |
+| --- | --- | --- |
+| `nonEmpty` | a string that is not `""` | the string |
+| `email` | `ada@example.com` | the string |
+| `float` | `" 12.5 "`, but not `"12.5kg"` | a `float` |
+| `int` | `"12"`, but not `"1.5"` | an `int` |
+| `required` | `Some(value)` | `value` |
+| `ensure(predicate, message)` | what the predicate accepts | the same value |
+
+And to combine them:
+
+| Function | Use |
+| --- | --- |
+| `rule->andThen(next)` | `next` receives what `rule` gives |
+| `rule->withError("…")` | replaces the message |
+| `blank(rule)` | a blank string is `None`, otherwise `rule` applies |
+| `optional(rule)` | `None` is fine, otherwise `rule` applies |
+| `list(rule)` | applies `rule` to every item |
+
+There is no rule for lengths, dates or phone numbers: `ensure` with your own message is one line.
+With a schema library, wrap it in a function that returns a `result`.
+
+## Translated messages
+
+Messages are strings. Build the rules inside a function that receives your translations, and call it
+where you call `use`.

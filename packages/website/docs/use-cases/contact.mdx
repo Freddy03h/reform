@@ -1,0 +1,15 @@
+---
+title: Contact
+description: "Errors of the server, and a form that empties itself."
+---
+
+import * as Form from "examples/src/Contact.res.mjs";
+import source from "examples/src/Contact.res?source";
+import Example from "@site/src/components/Example";
+
+The server has rules of its own. Send the word `http` to be refused as a whole, or use an address
+in `@example.org` to be refused on a field.
+
+`onSuccess` empties the form. The values count as saved, so nothing is left to warn about.
+
+<Example of={Form} source={source} name="Contact" />

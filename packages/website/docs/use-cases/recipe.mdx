@@ -1,0 +1,13 @@
+---
+title: Custom inputs
+description: "Stars and tags."
+---
+
+import * as Form from "examples/src/Recipe.res.mjs";
+import source from "examples/src/Recipe.res?source";
+import Example from "@site/src/components/Example";
+
+Anything that has a value and a function to change it is an input. What is being typed in the tag input
+is not a tag yet, so it stays in the component.
+
+<Example of={Form} source={source} name="Recipe" />

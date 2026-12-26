@@ -1,0 +1,137 @@
+---
+title: API
+description: "Everything ReForm exports."
+---
+
+## `ReForm.Make(Lenses)`
+
+Creates a form for a type of values. `Lenses` is the module written by `%lenses`.
+
+### `use`
+
+```rescript nocheck
+let use: (
+  ~initialState: state,
+  ~parse: Rule.t<state, 'output>,
+  ~onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
+  ~onSuccess: (api, 'response) => unit=?,
+  ~onSubmitFail: api => unit=?,
+  ~validationStrategy: OnDemand | OnChange=?,
+) => api
+```
+
+Creates the state of the form. The component does not render again when it changes. The functions may
+change on every render: the latest ones are used. `initialState` is only read once.
+
+### `api`
+
+What `use` and `useFormExn` return. It never changes, so it is safe in the dependencies of an effect.
+In a nested form, it reads and writes the nested values.
+
+| | |
+| --- | --- |
+| `getValues()` | the current values |
+| `getStatus()` | `{formState, isDirty}` of the whole form |
+| `getErrors()` | visible errors of the whole form, `{name, message}` |
+| `getFieldError(field)` | visible error of a field |
+| `handleChange(field, value)` | changes a value |
+| `arrayPush(field, item)` | adds an item at the end |
+| `arrayUpdateByIndex(~field, ~index, item)` | replaces an item |
+| `arrayRemoveByIndex(field, index)` | removes an item |
+| `arrayRemoveBy(field, predicate)` | removes the items that match |
+| `validateField(field)` | shows the error of a field |
+| `validateFields([Field(a), …])` | shows the errors of these fields, `true` when there is none |
+| `validateExcept([Field(a), …])` | the same for all the other fields |
+| `addErrors([issue(field, message)])` | shows errors that no rule can find |
+| `submit()` | checks, then sends |
+| `onSubmit(event)` | the same for `<form onSubmit>` |
+| `resetForm()` | back to the last saved values |
+| `resetForm(~values)` | starts again from other values, which count as saved |
+
+To reorder a list, give the new array to `handleChange`: the items keep their keys.
+
+### Hooks and components
+
+| | |
+| --- | --- |
+| `Provider` | gives the form to the components inside it |
+| `Field` | `<Field field render />`, a component around `useField` |
+| `useField(field)` | value, error and functions of a field |
+| `useWatch(form, select)` | a part of the values, renders again when it changes |
+| `useFormExn()` | the `api` of the closest form of this type |
+| `useItemKeys(field)` | React keys for a list of plain values |
+
+### Rules
+
+| | |
+| --- | --- |
+| `rules(values => [On(field, rule), …])` | a rule for the whole form that returns the values unchanged |
+| `parser((values, {check}) => …)` | a rule for the whole form that builds something else |
+| `issue(field, message)` | an error on a field |
+
+### Nested forms
+
+Each function returns a component. Call them once, at the top level of a module.
+
+| | |
+| --- | --- |
+| `nested` | this form, to be opened by another one |
+| `nestedField(field, Other.nested)` | for a record |
+| `nestedOptionField(field, Other.nested)` | for an `option`, renders nothing for `None` |
+| `nestedCaseField(field, ~get, ~set, Other.nested)` | for one constructor of a variant |
+| `nestedArrayField(field, Other.nested)` | for an array, its children are `(~index) => …` |
+
+## `ReForm`
+
+| | |
+| --- | --- |
+| `useStatus()` | `{formState, isDirty}`, in any form |
+| `useErrors()` | visible errors, in any form |
+| `Rule` | [the rules](./guides/rules.md#rules-that-come-with-reform), also available as `Form.Rule` |
+| `Helpers.handleChange(fn, event)` | gives the text of an input event to `fn` |
+| `fieldInterface<'value>` | what a [field gives to an input](./guides/inputs.mdx) |
+
+## `ReForm.Rule`
+
+```rescript nocheck
+type segment = Name(string) | Index(int)
+type issue = {path: array<segment>, message: string}
+type t<'input, 'output> = 'input => result<'output, array<issue>>
+```
+
+`path` is empty for an error on the value itself. `Rule.under(issues, segments)` moves errors deeper:
+only useful to write a rule that looks inside a value, as `Rule.list` does.
+
+## Without the ppx
+
+`%lenses` is a shortcut. This is what `Make` needs:
+
+```rescript
+module Lenses = {
+  type state = {email: string, age: int}
+  type rec field<_> =
+    | Email: field<string>
+    | Age: field<int>
+
+  let get:
+    type value. (state, field<value>) => value =
+    (state, field) =>
+      switch field {
+      | Email => state.email
+      | Age => state.age
+      }
+
+  let set:
+    type value. (state, field<value>, value) => state =
+    (state, field, value) =>
+      switch field {
+      | Email => {...state, email: value}
+      | Age => {...state, age: value}
+      }
+}
+
+module Form = ReForm.Make(Lenses)
+```
+
+A constructor without argument stands for the field of the same name, and `TagsAt(index)` or
+`TagsAtExn(index)` for an item of `Tags`.

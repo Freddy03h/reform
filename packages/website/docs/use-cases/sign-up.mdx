@@ -1,0 +1,15 @@
+---
+title: Sign up
+description: "A field that depends on another one, and errors when leaving a field."
+---
+
+import * as Form from "examples/src/SignUp.res.mjs";
+import source from "examples/src/SignUp.res?source";
+import Example from "@site/src/components/Example";
+
+The rule of the confirmation reads `password`. Change the password last: the error comes back on the
+confirmation, although nobody touched it.
+
+The inputs call `validate` when the user leaves them, unless they are empty.
+
+<Example of={Form} source={source} name="SignUp" />

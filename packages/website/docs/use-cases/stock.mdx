@@ -1,0 +1,12 @@
+---
+title: A large table
+description: "400 inputs, without anything to optimize."
+---
+
+import * as Form from "examples/src/Stock.res.mjs";
+import source from "examples/src/Stock.res?source";
+import Example from "@site/src/components/Example";
+
+The number next to each input counts its renders. Type somewhere: one number changes, and the total.
+
+<Example of={Form} source={source} name="Stock" />

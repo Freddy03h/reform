@@ -1,0 +1,390 @@
+/* Paper, ink and the crimson of the logo */
+:root {
+  --ifm-color-primary: #c40f46;
+  --ifm-color-primary-dark: #b00e3f;
+  --ifm-color-primary-darker: #a60d3b;
+  --ifm-color-primary-darkest: #890b31;
+  --ifm-color-primary-light: #d8114d;
+  --ifm-color-primary-lighter: #dd1350;
+  --ifm-color-primary-lightest: #f02c67;
+  --ifm-background-color: #fafafa;
+  --ifm-font-color-base: #1c1a1b;
+  --ifm-heading-color: #0e0e0e;
+  --ifm-heading-font-weight: 650;
+  --ifm-navbar-shadow: 0 1px 0 var(--line);
+  --ifm-code-font-size: 88%;
+  --ifm-pre-background: #fff;
+  --paper: #fff;
+  --line: #e2dcde;
+  --input-line: #8d8387;
+  --quiet: #655d60;
+  --error: #b00e3f;
+  --saved: #22683f;
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #ff7299;
+  --ifm-color-primary-dark: #ff4f80;
+  --ifm-color-primary-darker: #ff3e73;
+  --ifm-color-primary-darkest: #ff0a4d;
+  --ifm-color-primary-light: #ff95b2;
+  --ifm-color-primary-lighter: #ffa6bf;
+  --ifm-color-primary-lightest: #ffdae4;
+  --ifm-background-color: #151314;
+  --ifm-navbar-background-color: #1b181a;
+  --ifm-font-color-base: #e4dfe1;
+  --ifm-heading-color: #faf7f8;
+  --ifm-pre-background: #1e1b1d;
+  --paper: #1e1b1d;
+  --line: #383235;
+  --input-line: #857a7f;
+  --quiet: #aca2a6;
+  --error: #ff8caa;
+  --saved: #7fcf9f;
+}
+
+.button--primary {
+  --ifm-button-color: #fff;
+  --ifm-button-background-color: #c40f46;
+  --ifm-button-border-color: #c40f46;
+}
+
+.footer {
+  --ifm-footer-background-color: transparent;
+  --ifm-footer-color: var(--quiet);
+  --ifm-footer-link-color: var(--quiet);
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+
+.footer__copyright a {
+  text-decoration: underline;
+}
+
+@media (min-width: 861px) {
+  .markdown table {
+    display: table;
+    width: 100%;
+  }
+}
+
+.markdown td code {
+  overflow-wrap: anywhere;
+}
+
+.markdown table tr {
+  --ifm-table-stripe-background: transparent;
+}
+
+/* A table without titles */
+.markdown thead:not(:has(th:not(:empty))) {
+  display: none;
+}
+
+/* Home */
+
+.home {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 4.5rem 1.25rem 5rem;
+}
+
+.home-intro {
+  max-width: 40rem;
+  margin-bottom: 3.5rem;
+}
+
+.home-intro h1 {
+  font-size: clamp(2.25rem, 6vw, 3.75rem);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.home-intro p {
+  font-size: 1.2rem;
+  line-height: 1.55;
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 2rem 0 0;
+}
+
+.home-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.home-demo > * {
+  margin: 0;
+}
+
+.home-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 2rem;
+  margin-top: 4.5rem;
+}
+
+.home-points h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+.home-points p {
+  color: var(--quiet);
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .home {
+    padding-top: 2.5rem;
+  }
+
+  .home-demo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The examples: a sheet of paper with a form on it */
+
+.example {
+  margin-top: 2rem;
+}
+
+.example-form {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 4px solid #dd1350;
+  border-radius: 6px;
+  padding: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.example-form form > *:last-child {
+  margin-bottom: 0;
+}
+
+.example-form p {
+  margin: 0;
+}
+
+.example-form .field {
+  margin-bottom: 1rem;
+}
+
+.example-form label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+.example-form label.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  font-weight: 400;
+  font-size: 1rem;
+}
+
+.example-form :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: var(--ifm-background-color);
+  border: 1px solid var(--input-line);
+  border-radius: 4px;
+  padding: 0.5rem 0.65rem;
+}
+
+.example-form :is(input[type="checkbox"], input[type="radio"]) {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: #c40f46;
+  flex: none;
+}
+
+.example-form form [aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: inset 3px 0 0 var(--error);
+}
+
+.example-form :focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 2px;
+}
+
+.example-form .field-error {
+  color: var(--error);
+  font-size: 0.9rem;
+  margin-top: 0.3rem;
+}
+
+.example-form :is([role="status"], output) {
+  color: var(--quiet);
+  font-size: 0.95rem;
+  min-height: 1.5rem;
+}
+
+.example-form output {
+  display: block;
+  color: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  margin: 1rem 0;
+}
+
+.example-form .saved {
+  color: var(--saved);
+}
+
+.example-form button {
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: #c40f46;
+  border: 1px solid #c40f46;
+  border-radius: 4px;
+  padding: 0.5rem 1rem;
+  margin: 0 0.5rem 0.5rem 0;
+  cursor: pointer;
+}
+
+.example-form button:hover:not(:disabled) {
+  background: #a60d3b;
+}
+
+.example-form button.secondary {
+  color: inherit;
+  background: transparent;
+  border-color: var(--input-line);
+  font-weight: 400;
+}
+
+.example-form button.secondary:hover:not(:disabled) {
+  background: var(--ifm-hover-overlay);
+}
+
+.example-form button.star {
+  color: #dd1350;
+  background: transparent;
+  border-color: transparent;
+  font-size: 1.5rem;
+  line-height: 1;
+  padding: 0.35rem;
+  margin: 0;
+}
+
+.example-form button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.example-form .submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1rem;
+}
+
+.example-form .submit > * {
+  margin: 0;
+}
+
+.example-form .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 0.75rem;
+  margin: 0;
+}
+
+.example-form .row .field {
+  flex: 1 1 7rem;
+}
+
+.example-form .row > button {
+  margin: 1.75rem 0 0;
+  padding-inline: 0.8rem;
+}
+
+.example-form fieldset {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1rem;
+  margin: 0 0 1rem;
+  min-width: 0;
+}
+
+.example-form legend {
+  font-weight: 650;
+  padding: 0 0.4rem;
+}
+
+.example-form .summary {
+  border-left: 3px solid var(--error);
+  padding-left: 1rem;
+  margin-bottom: 1rem;
+}
+
+.example-form ul {
+  margin: 0 0 1rem;
+}
+
+.example-form .summary ul {
+  margin: 0;
+}
+
+.example-form .scroll {
+  max-height: 22rem;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+
+.example-form table {
+  display: table;
+  width: 100%;
+  margin: 0;
+}
+
+.example-form td {
+  border: 0;
+  padding: 0.3rem 0.5rem;
+  white-space: nowrap;
+}
+
+.example-form td input {
+  width: calc(100% - 3rem) !important;
+  margin-right: 0.5rem;
+}
+
+.example-form td small {
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.example-sent {
+  border-left: 3px solid var(--saved);
+  padding-left: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.example-sent p {
+  font-size: 0.9rem;
+  color: var(--quiet);
+  margin: 0 0 0.25rem;
+}
+
+.example-sent pre {
+  margin: 0;
+  padding: 0.75rem 1rem;
+}

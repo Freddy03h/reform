@@ -1,0 +1,13 @@
+---
+title: Two addresses
+description: "The same form used twice, once optional."
+---
+
+import * as Form from "examples/src/Checkout.res.mjs";
+import source from "examples/src/Checkout.res?source";
+import Example from "@site/src/components/Example";
+
+`Address` does not know that it is used here, nor how many times. `None` means "same address", and
+the fields of the billing address only exist when there is one.
+
+<Example of={Form} source={source} name="Checkout" />

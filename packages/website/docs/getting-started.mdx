@@ -1,0 +1,87 @@
+---
+title: Getting started
+description: "Install ReForm and write a first form."
+---
+
+import * as Login from "examples/src/Login.res.mjs";
+import source from "examples/src/Login.res?source";
+import Example from "@site/src/components/Example";
+
+## Install
+
+ReForm needs ReScript 12, React 19.2 and `@rescript/react` 0.15, or later versions.
+
+```sh
+npm install @freddy03h/reform
+npm install --save-dev @freddy03h/lenses-ppx
+```
+
+Add both to `rescript.json`:
+
+```json
+{
+  "dependencies": ["@rescript/react", "@freddy03h/reform"],
+  "ppx-flags": ["@freddy03h/lenses-ppx/ppx"]
+}
+```
+
+The ppx writes one constructor for each field of a record, with functions to read and to replace
+it. ReForm works without it if you prefer to [write them yourself](./api.md#without-the-ppx).
+
+## Describe the form
+
+```rescript
+module Form = {
+  module Lenses = %lenses(type state = {email: string, password: string})
+  include Lenses
+  include ReForm.Make(Lenses)
+
+  let parse = rules(_ => [On(Email, Rule.email), On(Password, Rule.nonEmpty)])
+}
+```
+
+`state` is what the user types. `parse` turns it into what you send, or explains what is wrong.
+Here nothing is converted, so a list of `rules` is enough. `On(Email, …)` only accepts a rule made
+for the type of `email`.
+
+## Use it
+
+```rescript
+@react.component
+let make = (~logIn: Form.state => promise<unit>) => {
+  let form = Form.use(
+    ~initialState={email: "", password: ""},
+    ~parse=Form.parse,
+    ~onSubmit=async values => {
+      await logIn(values)
+      Ok()
+    },
+  )
+
+  <Form.Provider value=form>
+    <form onSubmit=form.onSubmit>
+      <Form.Field
+        field=Email
+        render={({value, handleChange, error}) => <>
+          <input
+            value onChange={event => handleChange((event->ReactEvent.Form.target)["value"])}
+          />
+          {error->Option.mapOr(React.null, React.string)}
+        </>}
+      />
+      <button type_="submit"> {"Log in"->React.string} </button>
+    </form>
+  </Form.Provider>
+}
+```
+
+`onSubmit` only runs when `parse` accepts the values. It answers `Ok()` once everything is saved,
+or [an error](./guides/sending.md#when-the-server-refuses).
+
+## Write your inputs once
+
+What `render` receives never depends on the form, so one input component fits every form. With the
+[inputs shared by these examples](./guides/inputs.mdx), the same form becomes this. Try it, starting
+with an empty submit.
+
+<Example of={Login} source={source} name="Login" />

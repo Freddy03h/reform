@@ -1,0 +1,15 @@
+---
+title: Check a username
+description: "Ask the server while the user types."
+---
+
+import * as Form from "examples/src/Username.res.mjs";
+import source from "examples/src/Username.res?source";
+import Example from "@site/src/components/Example";
+
+`ada`, `grace` and `admin` are taken. A component watches the value, waits until the user stops, and
+calls `addErrors`. A late answer about an older value is dropped.
+
+The server decides again on submit, since someone may have been faster.
+
+<Example of={Form} source={source} name="Username" />

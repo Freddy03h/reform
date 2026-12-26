@@ -1,0 +1,49 @@
+---
+title: Writing your inputs
+description: "ReForm renders nothing by itself. Write your inputs once, for every form."
+---
+
+import source from "examples/src/Ui.res?source";
+import CodeBlock from "@theme/CodeBlock";
+
+A field gives you this record. Its type only depends on the type of the value.
+
+```rescript
+type fieldInterface<'value> = {
+  name: string,
+  value: 'value,
+  error: option<string>,
+  handleChange: 'value => unit,
+  validate: unit => unit,
+}
+```
+
+A function from this record to an element can be given to `render`:
+
+```rescript
+let text = (~label) => ({name, value, error, handleChange}: ReForm.fieldInterface<string>) =>
+  <label>
+    {label->React.string}
+    <input
+      name value onChange={event => handleChange((event->ReactEvent.Form.target)["value"])}
+    />
+    {error->Option.mapOr(React.null, React.string)}
+  </label>
+```
+
+```rescript nocheck
+<Form.Field field=Email render={text(~label="Email")} />
+```
+
+`name` is unique in the form, and stays the same when the items of a list move. Use it for the `id`
+that ties a label and an error to an input. If the same form appears twice on a page, add a prefix
+of your own.
+
+`handleChange` takes a value, not an event: a date picker, a slider or a native input of React Native
+work the same way. See [Custom inputs](../use-cases/recipe.mdx).
+
+## The inputs of these examples
+
+Every example of this site uses this file. It is a starting point to copy, not a part of ReForm.
+
+<CodeBlock language="rescript" title="Ui.res">{source}</CodeBlock>

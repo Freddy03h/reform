@@ -1,0 +1,14 @@
+---
+title: Invoice
+description: "Lines to add, move and remove, with a total."
+---
+
+import * as Form from "examples/src/Invoice.res.mjs";
+import source from "examples/src/Invoice.res?source";
+import Example from "@site/src/components/Example";
+
+Only the total listens to all the lines, and it renders when the sum changes.
+
+Send it with an incomplete second line, then move this line up: its error follows.
+
+<Example of={Form} source={source} name="Invoice" />
