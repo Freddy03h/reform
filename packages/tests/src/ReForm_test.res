@@ -801,6 +801,13 @@ describe("ReForm: names and errors of the fields", () => {
 })
 
 describe("ReForm: rendering", () => {
+  test("a field outside of its form says so", async () => {
+    let message = try renderToString(<Parent.Field field=Title render={_ => React.null} />) catch {
+    | JsExn(error) => error->JsExn.message->Option.getOr("")
+    }
+    expect(message->String.includes("must be rendered inside the Provider"))->toEqual(true)
+  })
+
   test("a form can be rendered on the server", async () => {
     let html = renderToString(
       <Parent.Root initialState=valid>

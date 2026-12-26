@@ -79,9 +79,16 @@ let getStatus = root => {
   {formState, isDirty}
 }
 
+let useInProviderExn = context =>
+  React.useContext(context)->Option.getOrThrow(
+    ~message="ReForm: this component must be rendered inside the Provider of its form",
+  )
+
+let useRootExn = () => useInProviderExn(rootContext)
+
 // Status of the whole form, readable from any level without knowing its type
 let useStatus = () => {
-  let root = React.useContext(rootContext)->Option.getOrThrow
+  let root = useRootExn()
   Watch.use(~subscribe=root.subscribe, () => getStatus(root))
 }
 
@@ -97,7 +104,7 @@ let getErrors = (root): array<fieldError> => {
 
 // Visible errors of the whole form, in the order of the rules
 let useErrors = () => {
-  let root = React.useContext(rootContext)->Option.getOrThrow
+  let root = useRootExn()
   Watch.use(~subscribe=root.subscribe, () => getErrors(root))
 }
 
@@ -210,7 +217,7 @@ module Make = (Config: Config) => {
   }
 
   // Never renders the component again: see `useWatch` and `useField`
-  let useFormExn = () => React.useContext(formContext)->Option.getOrThrow
+  let useFormExn = () => useInProviderExn(formContext)
 
   // Values read by the component, which only renders again when they change
   let useWatch = ({scope}: api, select: Config.state => 'selected) =>
