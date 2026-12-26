@@ -733,6 +733,46 @@ describe("ReForm: names and errors of the fields", () => {
     expect(names())->toEqual(["Child.Name", "Items.1.Name"])
   })
 
+  test("a list of strings keeps the local state of its inputs", async () => {
+    let probe = ChildProbe.make()
+    module Tag = {
+      @react.component
+      let make = (~index) => {
+        let {value, name} = Child.useField(TagsAtExn(index))
+        let (initial, _) = React.useState(() => value)
+        <i> {`${name} ${value}/${initial}`->React.string} </i>
+      }
+    }
+    module Tags = {
+      @react.component
+      let make = () =>
+        Child.useItemKeys(Tags)
+        ->Array.mapWithIndex((key, index) => <Tag key index />)
+        ->React.array
+    }
+    module Root = {
+      @react.component
+      let make = () => {
+        let form = Child.use(
+          ~initialState={...named("a"), tags: ["x", "y", "y"]},
+          ~parse=Child.parse,
+          ~onSubmit=async _ => Ok(),
+        )
+        <Child.Provider value=form>
+          <ChildProbe.Capture probe />
+          <Tags />
+        </Child.Provider>
+      }
+    }
+    let container = await mount(<Root />)
+    let tags = () => container->Dom.all("i")->Array.map(Dom.textContent)
+    expect(tags())->toEqual(["Tags.0 x/x", "Tags.1 y/y", "Tags.2 y/y"])
+    await act(() => ChildProbe.get(probe).arrayRemoveByIndex(Tags, 0))
+    expect(tags())->toEqual(["Tags.1 y/y", "Tags.2 y/y"])
+    await act(() => ChildProbe.get(probe).handleChange(TagsAtExn(1), "z"))
+    expect(tags())->toEqual(["Tags.1 y/y", "Tags.2 z/y"])
+  })
+
   test("useErrors lists what is visible, in the order of the rules", async () => {
     module Summary = {
       @react.component

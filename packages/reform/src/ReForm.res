@@ -238,6 +238,21 @@ module Make = (Config: Config) => {
       render(useField(field))
   }
 
+  let listPath = ({path, root}: scope<Config.state>, field) =>
+    root.getStore()->Store.resolve(path, segmentsOf(field))
+
+  let itemKeysOf = ({scope}: api, field: Config.field<array<'a>>) =>
+    Watch.use(~subscribe=scope.root.subscribe, () =>
+      scope.root.getStore()->Store.keysOf(
+        listPath(scope, field),
+        ~length=Config.get(scope.read(), field)->Array.length,
+      )
+    )
+
+  // React keys of the items of a list, stable when it changes. For a list of plain values, such as
+  // strings; `nestedArrayField` takes care of a list of forms.
+  let useItemKeys = field => useFormExn()->itemKeysOf(field)
+
   // The api is the same at every level: only the window changes
   let makeApi = (scope: scope<Config.state>): api => {
     let {path, read, update, root} = scope
@@ -393,17 +408,14 @@ module Make = (Config: Config) => {
     field: Config.field<array<'value>>,
     nested: nested<'value>,
   ): React.component<itemChildren> => {
-    let pathIn = ({path, root}: scope<Config.state>) =>
-      root.getStore()->Store.resolve(path, segmentsOf(field))
-    let keysIn = (store, path, items) => store->Store.keysOf(path, ~length=items->Array.length)
-
     let item = React.component(({api: {scope}, itemKey, children}) => {
       let scope = React.useMemo2(() => {
-        let listPath = pathIn(scope)
-        let indexIn = (store, items) => store->keysIn(listPath, items)->Array.indexOf(itemKey)
+        let path = listPath(scope, field)
+        let indexIn = (store, items) =>
+          store->Store.keysOf(path, ~length=items->Array.length)->Array.indexOf(itemKey)
         makeScope(
           scope,
-          ~path=Store.join(listPath, itemKey),
+          ~path=Store.join(path, itemKey),
           ~get=(values, store) => {
             let items = Config.get(values, field)
             items->Array.get(store->indexIn(items))
@@ -424,11 +436,8 @@ module Make = (Config: Config) => {
 
     React.component(({children}: itemChildren) => {
       let api = useFormExn()
-      let {scope} = api
-      let keys = Watch.use(~subscribe=scope.root.subscribe, () =>
-        scope.root.getStore()->keysIn(pathIn(scope), Config.get(scope.read(), field))
-      )
-      keys
+      api
+      ->itemKeysOf(field)
       ->Array.mapWithIndex((itemKey, index) =>
         <React.Fragment key=itemKey>
           {React.createElement(item, {api, itemKey, children: children(~index)})}
