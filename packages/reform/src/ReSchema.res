@@ -67,11 +67,7 @@ module Make = (Lenses: Lenses) => {
 
     type schema = array<t>
 
-    type nestedCheck<'value, 'schema> = (
-      ~i18n: ReSchemaI18n.t=?,
-      'value,
-      'schema,
-    ) => array<pathState>
+    type nestedCheck<'value> = (~i18n: ReSchemaI18n.t, 'value) => array<pathState>
 
     let schema = validations => Array.concatMany([], validations)
 
@@ -88,37 +84,27 @@ module Make = (Lenses: Lenses) => {
 
     // Validates a part of the field when it exists, such as the case of a variant.
     // `error` is added on the field itself when its content is invalid.
-    let nestedCase = (
-      ~error=?,
-      ~schema,
-      ~validate: nestedCheck<'value, 'schema>,
-      ~get: 'a => option<'value>,
-      field,
-    ) => [
+    let nestedCase = (~error=?, ~get: 'a => option<'value>, check: nestedCheck<'value>, field) => [
       Nested({
         field,
         error,
-        check: (~i18n, value) =>
-          switch get(value) {
-          | None => []
-          | Some(value) => validate(~i18n, value, schema)
-          },
+        check: (~i18n, value) => get(value)->Option.mapOr([], value => check(~i18n, value)),
       }),
     ]
 
-    let nested = (~error=?, ~schema, ~validate, field) =>
-      nestedCase(~error?, ~schema, ~validate, ~get=value => Some(value), field)
+    let nested = (~error=?, check, field) =>
+      nestedCase(~error?, ~get=value => Some(value), check, field)
 
-    let nestedOption = (~error=?, ~schema, ~validate, field) =>
-      nestedCase(~error?, ~schema, ~validate, ~get=value => value, field)
+    let nestedOption = (~error=?, check, field) =>
+      nestedCase(~error?, ~get=value => value, check, field)
 
-    let nestedArray = (~error=?, ~schema, ~validate: nestedCheck<'value, 'schema>, field) => [
+    let nestedArray = (~error=?, check: nestedCheck<'value>, field) => [
       Nested({
         field,
         error,
         check: (~i18n, items) =>
           items->Array.flatMapWithIndex((item, index) =>
-            validate(~i18n, item, schema)->Array.map(state => {
+            check(~i18n, item)->Array.map(state => {
               ...state,
               path: [Index(index)]->Array.concat(state.path),
             })

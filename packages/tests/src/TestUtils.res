@@ -14,6 +14,7 @@ module Dom = {
   @send external querySelectorAll: (element, string) => array<element> = "querySelectorAll"
   @val @scope("Array") external toArray: array<element> => array<element> = "from"
   @get external textContent: element => string = "textContent"
+  @get external value: element => string = "value"
   external asReactRoot: element => domElement = "%identity"
 
   let all = (container, selector) => container->querySelectorAll(selector)->toArray

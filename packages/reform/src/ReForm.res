@@ -48,6 +48,24 @@ type nestedProps<'value> = {
   children: React.element,
 }
 
+// A form as seen by the one that contains it: how to render it and how to validate it
+type nested<'value> = {
+  component: React.component<nestedProps<'value>>,
+  check: (~i18n: ReSchemaI18n.t, 'value) => array<ReSchema.pathState>,
+}
+
+type children = {children: React.element}
+type itemChildren = {children: (~index: int) => React.element}
+
+// What a field receives. The type does not depend on the form: one input component fits all.
+type fieldInterface<'value> = {
+  handleChange: 'value => unit,
+  error: option<string>,
+  state: fieldState,
+  validate: unit => unit,
+  value: 'value,
+}
+
 module Make = (Config: Config) => {
   module ReSchema = ReSchema.Make(Config)
   module Validation = ReSchema.Validation
@@ -87,12 +105,14 @@ module Make = (Config: Config) => {
     ) => option<scope<'child>>,
     nestItems: 'item. Config.field<array<'item>> => array<(string, scope<'item>)>,
     submit: unit => unit,
+    onSubmit: ReactEvent.Form.t => unit,
     resetForm: unit => unit,
     setValues: (Config.state => Config.state) => unit,
     setFieldValue: 'a. (Config.field<'a>, 'a, ~shouldValidate: bool=?, unit) => unit,
     validateField: 'a. Config.field<'a> => unit,
     validateForm: unit => unit,
     validateFields: array<ReSchema.field> => array<fieldState>,
+    validateExcept: array<ReSchema.field> => bool,
     raiseSubmitFailed: option<string> => unit,
   }
 
@@ -101,13 +121,7 @@ module Make = (Config: Config) => {
     raiseSubmitFailed: option<string> => unit,
   }
 
-  type fieldInterface<'value> = {
-    handleChange: 'value => unit,
-    error: option<string>,
-    state: fieldState,
-    validate: unit => unit,
-    value: 'value,
-  }
+  type fieldInterface<'value> = fieldInterface<'value>
 
   let formContext: React.Context.t<option<api>> = React.createContext(None)
 
@@ -294,6 +308,20 @@ module Make = (Config: Config) => {
       fields->Array.map(field => readFieldState(checked, path, field))
     }
 
+    // For a form in steps: checks the current step without flagging the fields of the next ones
+    let validateExcept = excluded => {
+      let names = excluded->Array.map(ReSchema.fieldName)
+      ReSchema.schemaFields(schema)
+      ->Array.filter(field => !(names->Array.includes(ReSchema.fieldName(field))))
+      ->validateFields
+      ->Array.every(state =>
+        switch state {
+        | Error(_) | NestedErrors(_) => false
+        | Pristine | Valid => true
+        }
+      )
+    }
+
     let state = readForm(store, path, values, schema)
 
     {
@@ -336,6 +364,7 @@ module Make = (Config: Config) => {
       nestItems,
       validateField: field => validateFields([Field(field)])->ignore,
       validateFields,
+      validateExcept,
       validateForm: () =>
         update((values, store) => {
           let states = ReSchema.check(~i18n, values, schema)
@@ -349,78 +378,55 @@ module Make = (Config: Config) => {
           (values, {...store, formState})
         }),
       submit: root.submit,
+      onSubmit: event => Helpers.handleSubmit(root.submit, event),
       resetForm: root.resetForm,
       raiseSubmitFailed: root.raiseSubmitFailed,
     }
   }
 
-  module MakeNested = (
-    Schema: {
-      let schema: Validation.schema
-    },
-  ) => {
-    @react.componentWithProps
-    let make = (props: nestedProps<Config.state>) =>
-      <Provider value={makeApi(~scope=props.scope, ~schema=Schema.schema)}>
-        {props.children}
-      </Provider>
+  let makeNested = (schema: Validation.schema): nested<Config.state> => {
+    component: React.component(({scope, children}) =>
+      <Provider value={makeApi(~scope, ~schema)}> {children} </Provider>
+    ),
+    check: (~i18n, values) => ReSchema.check(~i18n, values, schema),
   }
 
-  // Nested form that only exists in some cases, such as a variant constructor
-  module NestedCase = {
-    @react.component
-    let make = (
-      ~field: Config.field<'a>,
-      ~get: 'a => option<'value>,
-      ~set: 'value => 'a,
-      ~nested: React.component<nestedProps<'value>>,
-      ~children: React.element,
-    ) =>
+  // The following functions make the component that opens a nested form. It renders nothing when the
+  // value is missing. Call them once, at module level.
+
+  // For a value that only exists in some cases, such as a variant constructor
+  let nestedCaseField = (
+    field: Config.field<'a>,
+    ~get: 'a => option<'value>,
+    ~set: 'value => 'a,
+    nested: nested<'value>,
+  ): React.component<children> =>
+    React.component(({children}: children) =>
       switch useFormExn().nest(field, ~get, ~set) {
       | None => React.null
-      | Some(scope) => React.createElement(nested, {scope, children})
+      | Some(scope) => React.createElement(nested.component, {scope, children})
       }
-  }
+    )
 
-  module NestedField = {
-    @react.component
-    let make = (
-      ~field: Config.field<'value>,
-      ~nested: React.component<nestedProps<'value>>,
-      ~children: React.element,
-    ) =>
-      <NestedCase field get={value => Some(value)} set={value => value} nested>
-        {children}
-      </NestedCase>
-  }
+  let nestedField = (field: Config.field<'value>, nested) =>
+    nestedCaseField(field, ~get=value => Some(value), ~set=value => value, nested)
 
-  module NestedOptionField = {
-    @react.component
-    let make = (
-      ~field: Config.field<option<'value>>,
-      ~nested: React.component<nestedProps<'value>>,
-      ~children: React.element,
-    ) =>
-      <NestedCase field get={value => value} set={value => Some(value)} nested>
-        {children}
-      </NestedCase>
-  }
+  let nestedOptionField = (field: Config.field<option<'value>>, nested) =>
+    nestedCaseField(field, ~get=value => value, ~set=value => Some(value), nested)
 
-  module NestedArray = {
-    @react.component
-    let make = (
-      ~field: Config.field<array<'value>>,
-      ~nested: React.component<nestedProps<'value>>,
-      ~children: (~index: int) => React.element,
-    ) =>
+  let nestedArrayField = (
+    field: Config.field<array<'value>>,
+    nested: nested<'value>,
+  ): React.component<itemChildren> =>
+    React.component(({children}: itemChildren) =>
       useFormExn().nestItems(field)
       ->Array.mapWithIndex(((key, scope), index) =>
         <React.Fragment key>
-          {React.createElement(nested, {scope, children: children(~index)})}
+          {React.createElement(nested.component, {scope, children: children(~index)})}
         </React.Fragment>
       )
       ->React.array
-  }
+    )
 
   type attempt = {
     id: int,

@@ -16,9 +16,7 @@ module Child = {
     schema([nonEmpty(~error="name required", Name)])
   }
 
-  module Nested = MakeNested({
-    let schema = schema
-  })
+  let nested = makeNested(schema)
 
   let empty = {name: "", note: "", tags: []}
 }
@@ -40,8 +38,8 @@ module Parent = {
     open Validation
     schema([
       nonEmpty(~error="title required", Title),
-      nestedOption(~schema=Child.schema, ~validate=Child.ReSchema.check, Child),
-      nestedArray(~schema=Child.schema, ~validate=Child.ReSchema.check, Items),
+      nestedOption(Child.nested.check, Child),
+      nestedArray(Child.nested.check, Items),
     ])
   }
 
@@ -63,14 +61,10 @@ module Parent = {
   }
 
   module NestedChild = {
-    @react.component
-    let make = (~children) =>
-      <NestedOptionField field=Child nested=Child.Nested.make> {children} </NestedOptionField>
+    let make = nestedOptionField(Child, Child.nested)
   }
 
   module NestedItems = {
-    @react.component
-    let make = (~children) =>
-      <NestedArray field=Items nested=Child.Nested.make> {children} </NestedArray>
+    let make = nestedArrayField(Items, Child.nested)
   }
 }
