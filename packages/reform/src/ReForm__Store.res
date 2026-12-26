@@ -16,7 +16,7 @@ type formState =
 
 type t = {
   formState: formState,
-  // Some changes are not saved yet
+  // The values differ from the last saved ones
   isDirty: bool,
   // Every error of the current values, visible or not
   errors: dict<string>,
@@ -218,11 +218,14 @@ let hasErrors = (store, path, ~except=[]) =>
   ->Dict.keysToArray
   ->Array.some(key => isAt(key, path) && !(except->Array.some(excluded => isAt(key, excluded))))
 
-let markChanged = store => {
+// The outcome of a submit stays until the next change, `Errored` until nothing is wrong anymore
+let settle = (store, ~isDirty, ~isChanged) => {
   ...store,
-  isDirty: true,
+  isDirty,
   formState: switch store.formState {
-  | (Errored | Submitting) as formState => formState
-  | Dirty | Pristine | SubmitFailed(_) | Valid => Dirty
+  | Submitting => Submitting
+  | Errored if !(store.errors->Dict.isEmpty) => Errored
+  | (SubmitFailed(_) | Valid) as outcome if !isChanged => outcome
+  | Errored | SubmitFailed(_) | Valid | Dirty | Pristine => isDirty ? Dirty : Pristine
   },
 }

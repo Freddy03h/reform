@@ -190,6 +190,23 @@ describe("ReForm: writes at the root", () => {
     expect(form().getFieldError(Title))->toEqual(None)
   })
 
+  test("the form is no longer dirty once its original values are back", async () => {
+    let form = await mountParent(~initialState={...valid, items: [named("a")]})
+    await act(() => form().handleChange(Title, "Draft"))
+    await act(() => form().arrayPush(Items, named("b")))
+    expect(form().getStatus())->toEqual({formState: Dirty, isDirty: true})
+    await act(() => form().arrayRemoveByIndex(Items, 1))
+    await act(() => form().handleChange(Title, "Title"))
+    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+  })
+
+  test("the form is no longer Errored once everything is fixed", async () => {
+    let form = await mountParent(~initialState=Parent.empty)
+    await act(() => form().submit())
+    await act(() => form().handleChange(Title, "T"))
+    expect(form().getStatus().formState)->toEqual(Dirty)
+  })
+
   test("adding to an array makes the form dirty", async () => {
     let form = await mountParent(~initialState=valid)
     await act(() => form().arrayPush(Items, named("a")))

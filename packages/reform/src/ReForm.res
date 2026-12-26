@@ -207,7 +207,7 @@ module Make = (Config: Config) => {
         let before = Config.get(values, field)
         let after = fn(before)
         let ownPath = store->pathOf(field)
-        let store = store->forget(ownPath, before, after)->Store.markChanged
+        let store = store->forget(ownPath, before, after)
         (
           Config.set(values, field, after),
           switch root.getValidationStrategy() {
@@ -437,10 +437,12 @@ module Make = (Config: Config) => {
         | Error(error) => setFormState(SubmitFailed(error))
         | Ok() =>
           saved := values
-          currentValues === values
-            ? commit({...current.contents, store: {...store, formState: Valid, isDirty: false}})
-            : // Changed while sending: those changes are not saved
-              setFormState(Dirty)
+          // What changed while sending is not saved
+          let isDirty = !Watch.isEqual(currentValues, values)
+          commit({
+            values: currentValues,
+            store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
+          })
         }
       }
     }
@@ -470,9 +472,16 @@ module Make = (Config: Config) => {
       path: "",
       read: () => current.contents.values,
       update: fn => {
-        let {values, store} = current.contents
-        let (values, store) = fn(values, store)
-        commit(withErrors({values, store}))
+        let before = current.contents
+        let (values, store) = fn(before.values, before.store)
+        let {store} = withErrors({values, store})
+        commit({
+          values,
+          store: store->Store.settle(
+            ~isDirty=!Watch.isEqual(values, saved.contents),
+            ~isChanged=values !== before.values,
+          ),
+        })
       },
       root: {
         getStore: () => current.contents.store,
