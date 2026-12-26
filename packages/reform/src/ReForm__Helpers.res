@@ -1,5 +1,6 @@
 type input = {value: string}
-external toInput: {..} => input = "%identity"
+// The type of an event target depends on the version of @rescript/react
+external toInput: 'target => input = "%identity"
 
 let handleChange = (handleChange, event) =>
   handleChange((event->ReactEvent.Form.target->toInput).value)
