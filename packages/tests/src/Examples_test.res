@@ -1,0 +1,399 @@
+// Each example is used as a person would: by typing in its inputs and pressing its buttons
+open Vitest
+open TestUtils
+
+module Server = Examples.Server
+
+@new
+external makeFile: (array<string>, string, {"type": string}) => Examples.Browser.File.t = "File"
+@val @scope("localStorage") external clearStorage: unit => unit = "clear"
+
+let received = ref(None)
+
+let start = async element => {
+  Server.delay := 0
+  Server.received := (values => received := values)
+  received := None
+  await mount(element)
+}
+
+let sleep = ms =>
+  React.act(() => Promise.make((resolve, _) => setTimeout(() => resolve(), ms)->ignore))
+external json: 'a => JSON.t = "%identity"
+let sent = () => received.contents->Option.map(json)
+
+let texts = (page, selector) => page->Dom.all(selector)->Array.map(Dom.textContent)
+let errors = page => page->texts("[role=alert]")
+
+// Finds an input by the text of its label, as a person does
+let input = (page, ~nth=0, label) =>
+  page
+  ->Dom.all("label")
+  ->Array.filter(element => element->Dom.textContent == label)
+  ->Array.get(nth)
+  ->Option.flatMap(element =>
+    switch element->Dom.querySelector("input") {
+    | Some(_) as found => found
+    | None => page->Dom.querySelector(`[id="${element->Dom.htmlFor}"]`)
+    }
+  )
+  ->Option.getOrThrow
+
+let fill = (page, ~nth=?, label, value) => act(() => page->input(~nth?, label)->Dom.setValue(value))
+let check = (page, label) => act(() => page->input(label)->Dom.click)
+let value = (page, ~nth=?, label) => page->input(~nth?, label)->Dom.value
+
+let button = (page, ~nth=0, label) =>
+  page
+  ->Dom.all("button")
+  ->Array.filter(element =>
+    element->Dom.textContent == label || element->Dom.getAttribute("aria-label") == Some(label)
+  )
+  ->Array.get(nth)
+  ->Option.getOrThrow
+
+let press = async (page, ~nth=?, label) => {
+  await act(() => page->button(~nth?, label)->Dom.click)
+  await sleep(5)
+}
+
+afterEach(async () => {
+  await cleanup()
+  clearStorage()
+})
+
+describe("Examples", () => {
+  test("Login", async () => {
+    let page = await start(<Examples.Login />)
+    await page->press("Log in")
+    expect(page->errors)->toEqual(["Not a valid email", "Required"])
+    await page->fill("Email", "ada@example.com")
+    await page->fill("Password", "secret")
+    expect(page->errors)->toEqual([])
+    await page->press("Log in")
+    expect(sent())->toEqual(Some(json({"email": "ada@example.com", "password": "secret"})))
+    expect(page->texts("[role=status]"))->toEqual(["Saved"])
+  })
+
+  test("SignUp: the confirmation follows the password", async () => {
+    let page = await start(<Examples.SignUp />)
+    await page->fill("Email", "ada@example.com")
+    await page->fill("Password", "long enough")
+    await page->fill("Password again", "long")
+    expect(page->errors)->toEqual([])
+    await page->press("Create my account")
+    expect(page->errors)->toEqual(["The passwords differ", "Please accept the terms"])
+    await page->fill("Password again", "long enough")
+    await page->check("I accept the terms")
+    expect(page->errors)->toEqual([])
+    await page->fill("Password", "long enough!")
+    expect(page->errors)->toEqual(["The passwords differ"])
+    await page->fill("Password again", "long enough!")
+    await page->press("Create my account")
+    expect(sent())->toEqual(Some(json({"email": "ada@example.com", "password": "long enough!"})))
+  })
+
+  test("SignUp: a field is checked when the user leaves it", async () => {
+    let page = await start(<Examples.SignUp />)
+    await act(() => page->input("Email")->Dom.focus)
+    await page->fill("Email", "ada")
+    expect(page->errors)->toEqual([])
+    await act(() => page->input("Password")->Dom.focus)
+    expect(page->errors)->toEqual(["Not a valid email"])
+  })
+
+  test("Product: sends numbers", async () => {
+    let page = await start(<Examples.Product />)
+    await page->fill("Name", "Book")
+    await page->fill("Price", "0")
+    await page->press("Save")
+    expect(page->errors)->toEqual(["Must be more than 0"])
+    await page->fill("Price", "19.90")
+    await page->press("Save")
+    expect(sent())->toEqual(Some(json({"name": "Book", "price": 19.9, "stock": None})))
+    await page->fill("Stock (blank when unlimited)", "12")
+    await page->press("Save")
+    expect(sent())->toEqual(Some(json({"name": "Book", "price": 19.9, "stock": 12})))
+  })
+
+  test("Contact: errors of the server, then an empty form", async () => {
+    let page = await start(<Examples.Contact />)
+    await page->fill("Email", "me@example.org")
+    await page->fill("Message", "see http://spam")
+    await page->press("Send")
+    expect(page->errors)->toEqual(["Our spam filter refused this message"])
+    await page->fill("Message", "Hello")
+    await page->press("Send")
+    expect(page->errors)->toEqual(["This domain does not receive emails"])
+    await page->fill("Email", "me@example.com")
+    expect(page->errors)->toEqual([])
+    await page->press("Send")
+    expect((page->value("Email"), page->value("Message")))->toEqual(("", ""))
+    expect(page->errors)->toEqual([])
+    expect(page->texts("[role=status]"))->toEqual(["Messages sent: 1"])
+  })
+
+  test("Username: checked while typing, a late answer is ignored", async () => {
+    let page = await start(<Examples.Username />)
+    await page->fill("Username", "ada")
+    await sleep(330)
+    expect(page->errors)->toEqual(["Already taken"])
+    await page->fill("Username", "ad")
+    await page->fill("Username", "ada")
+    await sleep(100)
+    await page->fill("Username", "ada2")
+    await sleep(330)
+    expect(page->errors)->toEqual([])
+    await page->press("Reserve")
+    expect(sent())->toEqual(Some(json({"username": "ada2"})))
+  })
+
+  test("Checkout: the same form for two addresses", async () => {
+    let page = await start(<Examples.Checkout />)
+    await page->fill("Street", "1 Main Street")
+    await page->fill("City", "Paris")
+    await page->check("Bill to the same address")
+    await page->press("Order")
+    expect(page->errors)->toEqual(["Required", "Required"])
+    await page->fill(~nth=1, "Street", "2 Side Street")
+    await page->fill(~nth=1, "City", "Lyon")
+    await page->press("Order")
+    expect(sent())->toEqual(
+      Some(
+        json({
+          "shipping": {"street": "1 Main Street", "city": "Paris"},
+          "billing": {"street": "2 Side Street", "city": "Lyon"},
+        }),
+      ),
+    )
+    await page->check("Bill to the same address")
+    await page->press("Order")
+    expect(sent())->toEqual(
+      Some(json({"shipping": {"street": "1 Main Street", "city": "Paris"}, "billing": None})),
+    )
+  })
+
+  test("Payment: only the fields of the chosen method count", async () => {
+    let page = await start(<Examples.Payment />)
+    await page->fill("Card number", "42424242")
+    expect(page->value("Card number"))->toEqual("4242 4242")
+    await page->press("Pay")
+    expect(page->errors)->toEqual(["16 digits expected", "MM/YY expected"])
+    await page->check("Bank transfer")
+    expect(page->errors)->toEqual([])
+    await page->fill("IBAN", "FR76")
+    await page->press("Pay")
+    expect(sent())->toEqual(Some(json({"method": Examples.Payment.Transfer({iban: "FR76"})})))
+    await page->check("On delivery")
+    await page->press("Pay")
+    expect(sent())->toEqual(Some(json({"method": Examples.Payment.OnDelivery})))
+  })
+
+  test("Invoice: totals, moves and removals", async () => {
+    let page = await start(<Examples.Invoice />)
+    let total = () => page->texts("output")
+    expect(total())->toEqual(["Total: 9.00"])
+    await page->press("Send the invoice")
+    expect(page->errors)->toEqual(["Required", "Required", "Must be a number"])
+    await page->press(~nth=1, "Move up")
+    expect((page->value("Item"), page->value(~nth=1, "Item")))->toEqual(("", "Notebook"))
+    await page->fill("Item", "Pen")
+    await page->fill("Price", "1.5")
+    expect(total())->toEqual(["Total: 10.50"])
+    await page->press(~nth=1, "Remove")
+    await page->press("Remove")
+    await page->fill("Customer", "Ada")
+    await page->press("Send the invoice")
+    expect(page->errors)->toEqual(["Add at least one line"])
+    await page->press("Add a line")
+    expect(page->errors)->toEqual([])
+    await page->fill("Item", "Pen")
+    await page->fill("Price", "2")
+    await page->press("Send the invoice")
+    expect(sent())->toEqual(
+      Some(json({"customer": "Ada", "lines": [{"label": "Pen", "quantity": 1, "price": 2}]})),
+    )
+  })
+
+  test("Team: a list of plain strings", async () => {
+    let page = await start(<Examples.Team />)
+    await page->fill(~nth=1, "Email", "ada@example.com")
+    await page->press("Invite")
+    expect(page->errors)->toEqual(["Already in the list", "Already in the list"])
+    await act(() => page->input(~nth=1, "Email")->Dom.focus)
+    await page->press("Remove")
+    expect(page->errors)->toEqual([])
+    expect(Dom.activeElement === page->input("Email"))->toEqual(true)
+    await page->press("Invite")
+    expect(sent())->toEqual(Some(json({"emails": ["ada@example.com"]})))
+  })
+
+  test("Survey: a list in a list", async () => {
+    let page = await start(<Examples.Survey />)
+    await page->press("Add a question")
+    await page->fill("Question", "First")
+    await page->fill("Choice 1", "A")
+    await page->fill("Choice 2", "B")
+    await page->fill(~nth=1, "Question", "Second")
+    await page->fill(~nth=1, "Choice 1", "C")
+    await page->press("Publish")
+    expect(page->errors)->toEqual(["Required"])
+    await page->press("Remove this question")
+    expect(page->errors)->toEqual(["Required"])
+    await page->press(~nth=1, "Remove")
+    expect(page->errors)->toEqual(["At least two choices"])
+    await page->press("Add a choice")
+    await page->fill("Choice 2", "D")
+    await page->press("Publish")
+    expect(sent())->toEqual(Some(json({"questions": [{"title": "Second", "choices": ["C", "D"]}]})))
+  })
+
+  test("Wizard: one step at a time", async () => {
+    let page = await start(<Examples.Wizard />)
+    await page->press("Next")
+    expect(page->errors)->toEqual(["Required", "Not a valid email"])
+    await page->fill("Name", "Ada")
+    await page->fill("Email", "ada@example.com")
+    await page->press("Next")
+    expect(page->errors)->toEqual([])
+    await page->press("Next")
+    expect(page->errors)->toEqual(["Required"])
+    await page->press("Back")
+    expect(page->value("Name"))->toEqual("Ada")
+    await page->press("Next")
+    await page->fill("Plan", "pro")
+    await page->press("Next")
+    expect(sent())->toEqual(None)
+    await page->press("Subscribe")
+    expect(sent())->toEqual(
+      Some(json({"name": "Ada", "email": "ada@example.com", "plan": "pro", "seats": "1"})),
+    )
+  })
+
+  test("Draft: kept, found again, then dropped once published", async () => {
+    let page = await start(<Examples.Draft />)
+    await page->fill("Note", "Hello")
+    await sleep(530)
+    expect(page->texts("[role=status]"))->toEqual(["Draft kept in this browser"])
+    await cleanup()
+    let page = await start(<Examples.Draft />)
+    expect(page->value("Note"))->toEqual("Hello")
+    await page->press("Publish")
+    await sleep(530)
+    expect(page->value("Note"))->toEqual("")
+    expect(Examples.Browser.Storage.get(Examples.Draft.key))->toEqual(None)
+  })
+
+  test("Profile: unsaved changes, cancel, and what the server returns", async () => {
+    let page = await start(<Examples.Profile />)
+    let status = () => page->texts("[role=status]")
+    await page->fill("Name", "Grace")
+    expect(status())->toEqual(["Unsaved changes"])
+    await page->fill("Name", "Ada")
+    expect(status())->toEqual([])
+    await page->fill("Name", "Grace")
+    await page->press("Cancel my changes")
+    expect(page->value("Name"))->toEqual("Ada")
+    await page->fill("Name", " Grace ")
+    await page->press("Save")
+    expect(page->value("Name"))->toEqual("Grace")
+    expect(status())->toEqual([])
+  })
+
+  test("Location: the city depends on the country", async () => {
+    let page = await start(<Examples.Location />)
+    await page->fill("Country", "fr")
+    await page->fill("City", "lyon")
+    await page->fill("Country", "jp")
+    expect(page->value("City"))->toEqual("")
+    expect(page->texts("select[id=City] option"))->toEqual(["Choose…", "Tokyo", "Osaka"])
+    await page->press("Save")
+    expect(page->errors)->toEqual(["Required"])
+  })
+
+  test("Upload: a file is a value like any other", async () => {
+    let page = await start(<Examples.Upload />)
+    let pick = file =>
+      act(
+        () => {
+          let picker = page->input("Picture")
+          picker->Dom.defineFiles([file])
+          picker->Dom.dispatchChange
+        },
+      )
+    await page->fill("Title", "Cover")
+    await page->press("Upload")
+    expect(page->errors)->toEqual(["Required"])
+    await pick(makeFile(["x"], "notes.txt", {"type": "text/plain"}))
+    expect(page->errors)->toEqual(["Not an image"])
+    await pick(makeFile(["x"], "cover.png", {"type": "image/png"}))
+    expect(page->errors)->toEqual([])
+    await page->press("Upload")
+    expect(sent())->toEqual(Some(json({"title": "Cover", "file": "cover.png"})))
+  })
+
+  test("Filters: in the address of the page", async () => {
+    let page = await start(<Examples.Filters />)
+    expect(page->texts("li")->Array.length)->toEqual(5)
+    await page->fill("Title", "a")
+    await page->check("In stock")
+    expect(page->texts("li"))->toEqual(["Akira"])
+    expect(Examples.Browser.search)->toEqual("?query=a&stock=1")
+    await cleanup()
+    let page = await start(<Examples.Filters />)
+    expect((page->value("Title"), page->texts("li")))->toEqual(("a", ["Akira"]))
+    await page->fill("Title", "")
+    await page->check("In stock")
+    expect(Examples.Browser.search)->toEqual("")
+  })
+
+  test("Stock: a keystroke only renders its input", async () => {
+    let page = await start(<Examples.Stock />)
+    let renders = () => page->texts("small")
+    let first = renders()
+    expect(first->Array.length)->toEqual(400)
+    await act(() => page->Dom.get("input[aria-label=Quantity]")->Dom.setValue("100"))
+    let changed =
+      renders()->Array.filterWithIndex((count, index) => first->Array.get(index) != Some(count))
+    expect(changed)->toEqual(["2"])
+  })
+
+  test("Accessible: focuses the first error, and lists them", async () => {
+    let page = await start(<Examples.Accessible />)
+    await page->fill("Name", "Ada")
+    await page->press("Send")
+    expect(Dom.activeElement === page->input("Email"))->toEqual(true)
+    expect(page->texts("nav li"))->toEqual([
+      "Enter an email, like ada@example.com",
+      "Say why you write",
+    ])
+    await act(() => page->Dom.get("nav li:last-child a")->Dom.click)
+    expect(Dom.activeElement === page->input("Reason"))->toEqual(true)
+    expect(page->input("Reason")->Dom.getAttribute("aria-describedby"))->toEqual(
+      Some("Reason-error"),
+    )
+  })
+
+  test("Article: each button has its own rules", async () => {
+    let page = await start(<Examples.Article />)
+    await page->fill("Title", "Forms")
+    await page->press("Publish")
+    expect(page->errors)->toEqual(["Required"])
+    await page->press("Save the draft")
+    expect(page->errors)->toEqual([])
+    expect(sent())->toEqual(Some(json({"title": "Forms", "body": "", "intent": "Draft"})))
+  })
+
+  test("Recipe: custom inputs", async () => {
+    let page = await start(<Examples.Recipe />)
+    await page->fill("Recipe", "Cake")
+    await page->press("Save")
+    expect(page->errors)->toEqual(["Give it a rating"])
+    await page->press("4 out of 5")
+    await page->fill("Tags (Enter to add)", "easy")
+    await act(() => page->input("Tags (Enter to add)")->Dom.pressKey("Enter"))
+    await page->press("Remove dessert")
+    await page->press("Save")
+    expect(sent())->toEqual(Some(json({"name": "Cake", "rating": 4, "tags": ["easy"]})))
+  })
+})

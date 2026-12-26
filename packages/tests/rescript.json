@@ -15,8 +15,14 @@
     "in-source": true
   },
   "suffix": ".res.mjs",
-  "ppx-flags": ["@freddy03h/lenses-ppx/ppx"],
-  "dependencies": ["@rescript/react", "@freddy03h/reform"],
+  "ppx-flags": [
+    "@freddy03h/lenses-ppx/ppx"
+  ],
+  "dependencies": [
+    "@rescript/react",
+    "@freddy03h/reform",
+    "examples"
+  ],
   "warnings": {
     "number": "-26-27"
   }

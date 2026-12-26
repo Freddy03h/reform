@@ -12,6 +12,7 @@
   "suffix": ".res.mjs",
   "dependencies": [
     "@freddy03h/reform",
+    "examples",
     "tests"
   ]
 }

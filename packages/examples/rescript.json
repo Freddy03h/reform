@@ -1,0 +1,29 @@
+{
+  "name": "examples",
+  "jsx": {
+    "version": 4,
+    "mode": "automatic"
+  },
+  "sources": [
+    {
+      "dir": "src",
+      "subdirs": true
+    }
+  ],
+  "package-specs": {
+    "module": "esmodule",
+    "in-source": true
+  },
+  "suffix": ".res.mjs",
+  "ppx-flags": [
+    "@freddy03h/lenses-ppx/ppx"
+  ],
+  "dependencies": [
+    "@rescript/react",
+    "@freddy03h/reform"
+  ],
+  "warnings": {
+    "number": "-26-27"
+  },
+  "namespace": "Examples"
+}

@@ -15,7 +15,21 @@ module Dom = {
   @val @scope("Array") external toArray: array<element> => array<element> = "from"
   @get external textContent: element => string = "textContent"
   @get external value: element => string = "value"
+  @get external htmlFor: element => string = "htmlFor"
+  @send @return(nullable)
+  external getAttribute: (element, string) => option<string> = "getAttribute"
   external asReactRoot: element => domElement = "%identity"
+
+  // jsdom has no file picker
+  let defineFiles: (element, array<'file>) => unit = %raw(`(element, files) => {
+    Object.defineProperty(element, "files", {value: files, configurable: true});
+  }`)
+  let dispatchChange: element => unit = %raw(`element => {
+    element.dispatchEvent(new Event("change", {bubbles: true}));
+  }`)
+  let pressKey: (element, string) => unit = %raw(`(element, key) => {
+    element.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}));
+  }`)
 
   let all = (container, selector) => container->querySelectorAll(selector)->toArray
   let get = (container, selector) => container->querySelector(selector)->Option.getOrThrow
