@@ -589,7 +589,18 @@ describe("ReForm: nesting", () => {
   })
 })
 
+@module("react-dom/server") external renderToString: React.element => string = "renderToString"
+
 describe("ReForm: rendering", () => {
+  test("a form can be rendered on the server", async () => {
+    let html = renderToString(
+      <Parent.Root initialState=valid>
+        <Parent.Field field=Title render={({value}) => value->React.string} />
+      </Parent.Root>,
+    )
+    expect(html)->toEqual("Title")
+  })
+
   test("a change only renders its own field", async () => {
     let renders = dict{}
     let count = name => renders->Dict.set(name, renders->Dict.get(name)->Option.getOr(0) + 1)

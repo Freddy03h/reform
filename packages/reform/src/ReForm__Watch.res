@@ -32,5 +32,9 @@ let use = (~subscribe, read: unit => 'a): 'a => {
       next
     }
   }
-  React.useSyncExternalStore(~subscribe, ~getSnapshot)
+  React.useSyncExternalStoreWithServerSnapshot(
+    ~subscribe,
+    ~getSnapshot,
+    ~getServerSnapshot=getSnapshot,
+  )
 }
