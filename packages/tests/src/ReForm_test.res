@@ -675,6 +675,57 @@ describe("ReForm: nesting", () => {
 
 @module("react-dom/server") external renderToString: React.element => string = "renderToString"
 
+describe("ReForm: names and errors of the fields", () => {
+  test("a name is unique, and stays the same when a list changes", async () => {
+    module Name = {
+      @react.component
+      let make = () => <i> {Child.useField(Name).name->React.string} </i>
+    }
+    let probe = ParentProbe.make()
+    let container = await mount(
+      <Parent.Root
+        initialState={{...valid, child: Some(Child.empty), items: [named("a"), named("b")]}}
+      >
+        <ParentProbe.Capture probe />
+        <Parent.NestedChild>
+          <Name />
+        </Parent.NestedChild>
+        <Parent.NestedItems> {(~index as _) => <Name />} </Parent.NestedItems>
+      </Parent.Root>,
+    )
+    let names = () => container->Dom.all("i")->Array.map(Dom.textContent)
+    expect(names())->toEqual(["Child.Name", "Items.0.Name", "Items.1.Name"])
+    await act(() => ParentProbe.get(probe).arrayRemoveByIndex(Items, 0))
+    expect(names())->toEqual(["Child.Name", "Items.1.Name"])
+  })
+
+  test("useErrors lists what is visible, in the order of the rules", async () => {
+    module Summary = {
+      @react.component
+      let make = () =>
+        ReForm.useErrors()
+        ->Array.map(({name, message}) => <i key=name> {`${name}: ${message}`->React.string} </i>)
+        ->React.array
+    }
+    let probe = ParentProbe.make()
+    let container = await mount(
+      <Parent.Root initialState={{...Parent.empty, items: [named("a"), Child.empty]}}>
+        <ParentProbe.Capture probe />
+        <Summary />
+      </Parent.Root>,
+    )
+    let summary = () => container->Dom.all("i")->Array.map(Dom.textContent)
+    expect(summary())->toEqual([])
+    await act(() => ParentProbe.get(probe).submit())
+    expect(summary())->toEqual(["Title: title required", "Items.1.Name: name required"])
+    await act(() => ParentProbe.get(probe).handleChange(Title, "T"))
+    expect(summary())->toEqual(["Items.1.Name: name required"])
+    expect(ParentProbe.get(probe).getErrors()->Array.map(({name}) => name))->toEqual([
+      "Items.1.Name",
+    ])
+  })
+})
+
 describe("ReForm: rendering", () => {
   test("a form can be rendered on the server", async () => {
     let html = renderToString(

@@ -58,6 +58,8 @@ type itemChildren = {children: (~index: int) => React.element}
 
 // What a field receives. The type does not depend on the form: one input component fits all.
 type fieldInterface<'value> = {
+  // Unique in the form and stable, list items included: made for the name and id of an input
+  name: string,
   handleChange: 'value => unit,
   error: option<string>,
   validate: unit => unit,
@@ -79,6 +81,22 @@ let getStatus = root => {
 let useStatus = () => {
   let root = React.useContext(rootContext)->Option.getOrThrow
   Watch.use(~subscribe=root.subscribe, () => getStatus(root))
+}
+
+type fieldError = {name: string, message: string}
+
+let getErrors = (root): array<fieldError> => {
+  let store: Store.t = root.getStore()
+  store.errors
+  ->Dict.toArray
+  ->Array.filter(((name, _)) => name != "" && store->Store.isShown(name))
+  ->Array.map(((name, message)) => {name, message})
+}
+
+// Visible errors of the whole form, in the order of the rules
+let useErrors = () => {
+  let root = React.useContext(rootContext)->Option.getOrThrow
+  Watch.use(~subscribe=root.subscribe, () => getErrors(root))
 }
 
 // A constructor without argument compiles to its name: `Title` is "Title". The one of a list item,
@@ -119,6 +137,8 @@ module Make = (Config: Config) => {
     // One-off reads, for an event handler. To render a value: `useWatch`.
     getValues: unit => Config.state,
     getFieldError: 'a. Config.field<'a> => option<string>,
+    // Visible errors of the whole form, as `useErrors`
+    getErrors: unit => array<fieldError>,
     getStatus: unit => status,
     handleChange: 'a. (Config.field<'a>, 'a) => unit,
     arrayPush: 'a. (Config.field<array<'a>>, 'a) => unit,
@@ -194,11 +214,13 @@ module Make = (Config: Config) => {
 
   let useField = field => {
     let {scope, getFieldError, handleChange, validateField} = useFormExn()
-    let (value, error) = Watch.use(~subscribe=scope.root.subscribe, () => (
+    let (name, value, error) = Watch.use(~subscribe=scope.root.subscribe, () => (
+      scope.root.getStore()->Store.resolve(scope.path, segmentsOf(field)),
       Config.get(scope.read(), field),
       getFieldError(field),
     ))
     {
+      name,
       value,
       error,
       handleChange: value => handleChange(field, value),
@@ -262,6 +284,7 @@ module Make = (Config: Config) => {
         let store = root.getStore()
         store->Store.shownError(store->pathOf(field))
       },
+      getErrors: () => getErrors(root),
       getStatus: () => getStatus(root),
       handleChange: (field, value) => change(field, _ => value),
       arrayPush: (field, entry) => change(field, items => items->Array.concat([entry])),
