@@ -21,20 +21,30 @@ let under = (issues, segments) =>
 let ensure = (predicate, message): t<'a, 'a> =>
   value => predicate(value) ? Ok(value) : error(message)
 
-let nonEmpty: t<string, string> = value =>
-  value == "" ? error("String must not be empty") : Ok(value)
+let nonEmpty: t<string, string> = value => value == "" ? error("Required") : Ok(value)
+
+// An address with something around the @ and a dot after it. Only a message sent there proves more.
+let email: t<string, string> = value =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/->RegExp.test(value) ? Ok(value) : error("Not a valid email")
+
+// For a choice that starts empty: the output is no longer an option
+let required: t<option<'a>, 'a> = value =>
+  switch value {
+  | Some(value) => Ok(value)
+  | None => error("Required")
+  }
+
+// `Float.fromString` accepts "12abc" with ReScript 12
+@val external toNumber: string => float = "Number"
 
 let float: t<string, float> = value =>
   switch value->String.trim {
   | "" => error("Must be a number")
   | value =>
-    switch value->Float.fromString {
-    | Some(number) if number->Float.isFinite => Ok(number)
-    | Some(_) | None => error("Must be a number")
-    }
+    let number = toNumber(value)
+    number->Float.isFinite ? Ok(number) : error("Must be a number")
   }
 
-// `Int.fromString` would accept "12abc" and "1,5"
 let int: t<string, int> = value =>
   switch float(value) {
   | Ok(number) if number->Float.toInt->Int.toFloat == number => Ok(number->Float.toInt)

@@ -11,9 +11,7 @@ module Child = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = parser((values, {check}) =>
-    check(Name, Rule.nonEmpty->Rule.withError("name required"))->Option.map(_ => values)
-  )
+  let parse = rules(_ => [On(Name, Rule.nonEmpty->Rule.withError("name required"))])
 
   let empty = {name: "", note: "", tags: []}
 }
@@ -31,16 +29,11 @@ module Parent = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = parser((values, {check}) =>
-    switch (
-      check(Title, Rule.nonEmpty->Rule.withError("title required")),
-      check(Child, Rule.optional(Child.parse)),
-      check(Items, Rule.list(Child.parse)),
-    ) {
-    | (Some(_), Some(_), Some(_)) => Some(values)
-    | _ => None
-    }
-  )
+  let parse = rules(_ => [
+    On(Title, Rule.nonEmpty->Rule.withError("title required")),
+    On(Child, Rule.optional(Child.parse)),
+    On(Items, Rule.list(Child.parse)),
+  ])
 
   let empty = {title: "", subtitle: "", child: None, items: []}
 

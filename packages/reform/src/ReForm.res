@@ -156,6 +156,16 @@ module Make = (Config: Config) => {
       }
     }
 
+  type rec fieldRule = On(Config.field<'value>, Rule.t<'value, 'output>): fieldRule
+
+  // For a form sent as it was typed: only lists the rules, `parse` returns the values unchanged.
+  // To send something else than the input, use `parser`.
+  let rules = (list: Config.state => array<fieldRule>): Rule.t<Config.state, Config.state> =>
+    parser((values, {check}) => {
+      let results = list(values)->Array.map((On(field, rule)) => check(field, rule)->Option.isSome)
+      results->Array.every(isValid => isValid) ? Some(values) : None
+    })
+
   let formContext: React.Context.t<option<api>> = React.createContext(None)
 
   module Context = {
