@@ -1,0 +1,38 @@
+name: npm-publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "npm tag: latest, or next for a prerelease"
+        default: next
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org/
+
+      # Trusted publishing needs npm >= 11.5.1
+      - name: Ensure npm supports OIDC
+        run: npm install -g npm@^11.5.1
+
+      - run: npm ci
+      - run: npm test
+
+      - name: Publish
+        run: npm publish -w @freddy03h/reform --tag "$TAG"
+        env:
+          TAG: ${{ inputs.tag }}
