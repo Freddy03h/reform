@@ -43,11 +43,19 @@ module Parent = {
       ~initialState,
       ~parse=parse,
       ~onSubmit=async _ => Ok(),
+      ~onSuccess=(_, _) => (),
       ~onSubmitFail=_ => (),
       ~validationStrategy=ReForm.OnDemand,
       ~children,
     ) => {
-      let form = use(~initialState, ~parse, ~onSubmit, ~onSubmitFail, ~validationStrategy)
+      let form = use(
+        ~initialState,
+        ~parse,
+        ~onSubmit,
+        ~onSuccess,
+        ~onSubmitFail,
+        ~validationStrategy,
+      )
       <Provider value=form> {children} </Provider>
     }
   }

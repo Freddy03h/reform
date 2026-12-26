@@ -15,13 +15,14 @@ let mountParent = async (
   ~initialState,
   ~parse=?,
   ~onSubmit=?,
+  ~onSuccess=?,
   ~onSubmitFail=?,
   ~validationStrategy=?,
   ~children=React.null,
 ) => {
   let probe = ParentProbe.make()
   let _ = await mount(
-    <Parent.Root initialState ?parse ?onSubmit ?onSubmitFail ?validationStrategy>
+    <Parent.Root initialState ?parse ?onSubmit ?onSuccess ?onSubmitFail ?validationStrategy>
       <ParentProbe.Capture probe />
       {children}
     </Parent.Root>,
@@ -272,6 +273,39 @@ describe("ReForm: writes at the root", () => {
     await act(() => form().submit())
     await act(() => form().handleChange(Title, "T"))
     expect(form().getStatus().formState)->toEqual(Dirty)
+  })
+
+  test("onSuccess can start again from an empty form", async () => {
+    let form = await mountParent(
+      ~initialState=Parent.empty,
+      ~onSuccess=(form, _) => form.resetForm(~values=Parent.empty),
+    )
+    await act(() => form().handleChange(Title, "A"))
+    await act(() => form().submit())
+    expect(form().getValues())->toEqual(Parent.empty)
+    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect(form().getFieldError(Title))->toEqual(None)
+  })
+
+  test("onSuccess is not called when the server refuses", async () => {
+    let called = ref(0)
+    let form = await mountParent(
+      ~initialState=valid,
+      ~onSubmit=async _ => ReForm.Rule.error("422"),
+      ~onSuccess=(_, _) => called := called.contents + 1,
+    )
+    await act(() => form().submit())
+    expect(called.contents)->toEqual(0)
+  })
+
+  test("resetForm with values makes them the saved ones", async () => {
+    let form = await mountParent(~initialState=Parent.empty)
+    await act(() => form().submit())
+    await act(() => form().resetForm(~values=valid))
+    expect((form().getValues(), form().getStatus().isDirty))->toEqual((valid, false))
+    await act(() => form().handleChange(Title, "Draft"))
+    await act(() => form().resetForm())
+    expect(form().getValues())->toEqual(valid)
   })
 
   test("adding to an array makes the form dirty", async () => {

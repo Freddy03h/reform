@@ -34,6 +34,8 @@ type root = {
   getValidationStrategy: unit => validationStrategy,
   submit: unit => unit,
   resetForm: unit => unit,
+  // The current values become the saved ones
+  restart: unit => unit,
 }
 
 // Window on a part of the form: the whole root, a nested form or a list item. It owns no state.
@@ -152,7 +154,9 @@ module Make = (Config: Config) => {
     addErrors: array<Rule.issue> => unit,
     submit: unit => unit,
     onSubmit: ReactEvent.Form.t => unit,
-    resetForm: unit => unit,
+    // Back to the last saved values. With `~values`, starts again from these instead: they count as
+    // saved, and nothing is left from the previous input.
+    resetForm: (~values: Config.state=?) => unit,
   }
 
   type check = {
@@ -310,7 +314,13 @@ module Make = (Config: Config) => {
         }),
       submit: root.submit,
       onSubmit: event => Helpers.handleSubmit(root.submit, event),
-      resetForm: root.resetForm,
+      resetForm: (~values=?) =>
+        switch values {
+        | None => root.resetForm()
+        | Some(values) =>
+          update((_, store) => (values, store))
+          root.restart()
+        },
     }
   }
 
@@ -428,10 +438,11 @@ module Make = (Config: Config) => {
     })
   }
 
-  type config<'output> = {
+  type config<'output, 'response> = {
     parse: Rule.t<Config.state, 'output>,
-    onSubmit: 'output => promise<result<unit, array<Rule.issue>>>,
-    onSubmitFail: unit => unit,
+    onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
+    onSuccess: (api, 'response) => unit,
+    onSubmitFail: api => unit,
     validationStrategy: validationStrategy,
   }
 
@@ -440,7 +451,7 @@ module Make = (Config: Config) => {
     store: Store.t,
   }
 
-  let makeRoot = (~initialState, config: React.ref<config<'output>>): api => {
+  let makeRoot = (~initialState, config: React.ref<config<'output, 'response>>): api => {
     let withErrors = ({values, store}) => {
       values,
       store: store->Store.withIssues(
@@ -462,7 +473,12 @@ module Make = (Config: Config) => {
       listeners->Set.forEach(listener => listener())
     }
 
-    let send = async (output, ~id, ~values) => {
+    let restart = values => {
+      saved := values
+      commit(withErrors({values, store: Store.empty}))
+    }
+
+    let send = async (output, ~id, ~values, ~form) => {
       let result = switch await config.current.onSubmit(output) {
       | result => result
       | exception error =>
@@ -483,7 +499,7 @@ module Make = (Config: Config) => {
               store: {...store, formState: isOnFields ? Errored : SubmitFailed(whole)},
             }),
           )
-        | Ok() =>
+        | Ok(response) =>
           saved := values
           // What changed while sending is not saved
           let isDirty = !Watch.isEqual(currentValues, values)
@@ -491,11 +507,12 @@ module Make = (Config: Config) => {
             values: currentValues,
             store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
           })
+          config.current.onSuccess(form, response)
         }
       }
     }
 
-    let submit = () => {
+    let submit = form => {
       let {values, store} = current.contents
       if store.formState != Submitting {
         let store = {...store, given: dict{}}->Store.show("")
@@ -503,7 +520,7 @@ module Make = (Config: Config) => {
         | Ok(output) =>
           attempt := attempt.contents + 1
           commit({values, store: {...store, errors: dict{}, formState: Submitting}})
-          send(output, ~id=attempt.contents, ~values)->ignore
+          send(output, ~id=attempt.contents, ~values, ~form)->ignore
         | Error(issues) =>
           // An error of the whole form has no field to be shown on
           let formState = switch issues->Array.find(({path}) => path->Array.isEmpty) {
@@ -511,12 +528,13 @@ module Make = (Config: Config) => {
           | None => Errored
           }
           commit(withErrors({values, store: {...store, formState}}))
-          config.current.onSubmitFail()
+          config.current.onSubmitFail(form)
         }
       }
     }
 
-    makeApi({
+    let form = ref(None)
+    let api = makeApi({
       path: "",
       read: () => current.contents.values,
       update: fn => {
@@ -538,24 +556,30 @@ module Make = (Config: Config) => {
           () => listeners->Set.delete(listener)->ignore
         },
         getValidationStrategy: () => config.current.validationStrategy,
-        submit,
-        resetForm: () => commit(withErrors({values: saved.contents, store: Store.empty})),
+        submit: () => form.contents->Option.forEach(submit),
+        resetForm: () => restart(saved.contents),
+        restart: () => restart(current.contents.values),
       },
     })
+    form := Some(api)
+    api
   }
 
   // `parse` converts the input; `onSubmit` only receives its result. `onSubmit` resolves once the
   // server has answered: `Ok()` when everything is saved, otherwise errors as a rule would return
   // them, `Rule.error("Try again")` or `Error([issue(Email, "Already used")])`. Until then the form
   // is `Submitting` and ignores further submits.
+  //
+  // `onSuccess` runs once everything is saved, with what `Ok` holds, and `onSubmitFail` when a rule refuses the input.
   let use = (
     ~initialState,
     ~parse: Rule.t<Config.state, 'output>,
-    ~onSubmit: 'output => promise<result<unit, array<Rule.issue>>>,
-    ~onSubmitFail=() => (),
+    ~onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
+    ~onSuccess=(_: api, _: 'response) => (),
+    ~onSubmitFail=(_: api) => (),
     ~validationStrategy=OnDemand,
   ): api => {
-    let latest = {parse, onSubmit, onSubmitFail, validationStrategy}
+    let latest = {parse, onSubmit, onSuccess, onSubmitFail, validationStrategy}
     let config = React.useRef(latest)
     React.useInsertionEffectOnEveryRender(() => {
       config.current = latest
