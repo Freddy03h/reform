@@ -128,6 +128,8 @@ module Make = (Config: Config) => {
     validateField: 'a. Config.field<'a> => unit,
     validateFields: array<anyField> => bool,
     validateExcept: array<anyField> => bool,
+    // For an error that no rule can find, such as a name already taken. See `issue`.
+    addErrors: array<Rule.issue> => unit,
     submit: unit => unit,
     onSubmit: ReactEvent.Form.t => unit,
     resetForm: unit => unit,
@@ -155,6 +157,9 @@ module Make = (Config: Config) => {
       | Some(_) | None => Error(found)
       }
     }
+
+  // An error on a field, to answer from `onSubmit` or for `addErrors`
+  let issue = (field: Config.field<'a>, message): Rule.issue => {path: segmentsOf(field), message}
 
   type rec fieldRule = On(Config.field<'value>, Rule.t<'value, 'output>): fieldRule
 
@@ -217,7 +222,7 @@ module Make = (Config: Config) => {
         let before = Config.get(values, field)
         let after = fn(before)
         let ownPath = store->pathOf(field)
-        let store = store->forget(ownPath, before, after)
+        let store = store->forget(ownPath, before, after)->Store.dropGiven(ownPath)
         (
           Config.set(values, field, after),
           switch root.getValidationStrategy() {
@@ -275,6 +280,11 @@ module Make = (Config: Config) => {
         let store = root.getStore()
         !(store->Store.hasErrors(path, ~except=store->pathsOf))
       },
+      addErrors: issues =>
+        update((values, store) => {
+          let (store, whole) = store->Store.give(path, issues)
+          (values, whole->Option.isSome ? {...store, formState: SubmitFailed(whole)} : store)
+        }),
       submit: root.submit,
       onSubmit: event => Helpers.handleSubmit(root.submit, event),
       resetForm: root.resetForm,
@@ -397,7 +407,7 @@ module Make = (Config: Config) => {
 
   type config<'output> = {
     parse: Rule.t<Config.state, 'output>,
-    onSubmit: 'output => promise<result<unit, string>>,
+    onSubmit: 'output => promise<result<unit, array<Rule.issue>>>,
     onSubmitFail: unit => unit,
     validationStrategy: validationStrategy,
   }
@@ -428,23 +438,28 @@ module Make = (Config: Config) => {
       current := next
       listeners->Set.forEach(listener => listener())
     }
-    let setFormState = formState =>
-      commit({...current.contents, store: {...current.contents.store, formState}})
 
     let send = async (output, ~id, ~values) => {
       let result = switch await config.current.onSubmit(output) {
-      | Ok() => Ok()
-      | Error(error) => Error(Some(error))
+      | result => result
       | exception error =>
         Console.error(error)
-        Error(None)
+        Error([])
       }
       let {store, values: currentValues} = current.contents
 
       // The form was reset meanwhile: the answer no longer matters
       if store.formState == Submitting && attempt.contents == id {
         switch result {
-        | Error(error) => setFormState(SubmitFailed(error))
+        | Error(issues) =>
+          let (store, whole) = store->Store.give("", issues)
+          let isOnFields = whole == None && !(issues->Array.isEmpty)
+          commit(
+            withErrors({
+              values: currentValues,
+              store: {...store, formState: isOnFields ? Errored : SubmitFailed(whole)},
+            }),
+          )
         | Ok() =>
           saved := values
           // What changed while sending is not saved
@@ -460,11 +475,11 @@ module Make = (Config: Config) => {
     let submit = () => {
       let {values, store} = current.contents
       if store.formState != Submitting {
-        let store = store->Store.show("")
+        let store = {...store, given: dict{}}->Store.show("")
         switch config.current.parse(values) {
         | Ok(output) =>
           attempt := attempt.contents + 1
-          commit({values, store: {...store, formState: Submitting}})
+          commit({values, store: {...store, errors: dict{}, formState: Submitting}})
           send(output, ~id=attempt.contents, ~values)->ignore
         | Error(issues) =>
           // An error of the whole form has no field to be shown on
@@ -507,12 +522,13 @@ module Make = (Config: Config) => {
   }
 
   // `parse` converts the input; `onSubmit` only receives its result. `onSubmit` resolves once the
-  // server has answered: `Ok()` when everything is saved, the error message otherwise. Until then
-  // the form is `Submitting` and ignores further submits.
+  // server has answered: `Ok()` when everything is saved, otherwise errors as a rule would return
+  // them, `Rule.error("Try again")` or `Error([issue(Email, "Already used")])`. Until then the form
+  // is `Submitting` and ignores further submits.
   let use = (
     ~initialState,
     ~parse: Rule.t<Config.state, 'output>,
-    ~onSubmit: 'output => promise<result<unit, string>>,
+    ~onSubmit: 'output => promise<result<unit, array<Rule.issue>>>,
     ~onSubmitFail=() => (),
     ~validationStrategy=OnDemand,
   ): api => {

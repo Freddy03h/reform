@@ -20,6 +20,9 @@ type t = {
   isDirty: bool,
   // Every error of the current values, visible or not
   errors: dict<string>,
+  // Errors that no rule can find, given by the server or an asynchronous check. They stay until
+  // their field changes or the form is sent again.
+  given: dict<string>,
   // Where errors are visible. "A.B" only stands for this field, "A.B." for its content, "" for the
   // whole form. The most precise mark wins.
   shown: dict<bool>,
@@ -31,6 +34,7 @@ let empty = {
   formState: Pristine,
   isDirty: false,
   errors: dict{},
+  given: dict{},
   shown: dict{},
   itemKeys: dict{},
   nextKey: 0,
@@ -78,6 +82,7 @@ let showOnly = (store, path) => {...store, shown: store.shown->setKeys([(path, t
 
 let hideContent = (store, path) => {
   ...store,
+  given: store.given->filterKeys(key => !isUnder(key, path)),
   shown: store.shown
   ->filterKeys(key => !isUnder(key, path))
   ->setKeys([(contentOf(path), false)]),
@@ -114,6 +119,7 @@ let keysOf = (store, path, ~length) =>
 
 let forgetItem = (store, path) => {
   ...store,
+  given: store.given->filterKeys(key => !isAt(key, path)),
   shown: store.shown->filterKeys(key => !isAt(key, path)),
   itemKeys: store.itemKeys->filterKeys(key => !isAt(key, path)),
 }
@@ -210,7 +216,27 @@ let withIssues = (store, issues: array<Rule.issue>) => {
       errors->Dict.set(path, message)
     }
   })
+  store.given->Dict.forEachWithKey((message, path) =>
+    if errors->Dict.get(path) == None {
+      errors->Dict.set(path, message)
+    }
+  )
   {...store, errors}
+}
+
+// Errors on a field are kept, the one of the whole form is returned: it has no field to be shown on
+let give = (store, base, issues: array<Rule.issue>) =>
+  issues->Array.reduce((store, None), ((store, whole), {path, message}) =>
+    switch store->resolve(base, path) {
+    | "" => (store, whole->Option.isSome ? whole : Some(message))
+    | path => ({...store, given: store.given->setKeys([(path, message)])}->showOnly(path), whole)
+    }
+  )
+
+// A changed value drops what was given on it and on what contains it
+let dropGiven = (store, path) => {
+  ...store,
+  given: store.given->filterKeys(key => !isAt(path, key)),
 }
 
 let hasErrors = (store, path, ~except=[]) =>

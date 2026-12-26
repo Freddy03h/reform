@@ -124,7 +124,7 @@ describe("ReForm: submit", () => {
     let (form, sent, answer) = await mountWithServer()
     await act(() => form().handleChange(Title, "A"))
     await act(() => form().submit())
-    await answer(Error("422"))
+    await answer(Rule.error("422"))
     expect((
       form().getStatus().formState,
       form().getStatus().isDirty,
@@ -147,8 +147,75 @@ describe("ReForm: submit", () => {
     let (form, _, answer) = await mountWithServer()
     await act(() => form().submit())
     await act(() => form().resetForm())
-    await answer(Error("too late"))
+    await answer(Rule.error("too late"))
     expect(form().getStatus().formState)->toEqual(Pristine)
+  })
+})
+
+describe("ReForm: errors that no rule can find", () => {
+  let mountRefused = async issues => {
+    let probe = ChildProbe.make()
+    let sent = ref(0)
+    let form = await mountParent(
+      ~initialState={...valid, child: Some(named("a")), items: [named("b"), named("c")]},
+      ~onSubmit=async _ => {
+        sent := sent.contents + 1
+        sent.contents == 1 ? Error(issues) : Ok()
+      },
+      ~children=<Parent.NestedItems>
+        {(~index) => index == 1 ? <ChildProbe.Capture probe /> : React.null}
+      </Parent.NestedItems>,
+    )
+    await act(() => form().submit())
+    (form, () => ChildProbe.get(probe), sent)
+  }
+
+  test("the server refuses a field: shown on it, until it changes", async () => {
+    let (form, _, sent) = await mountRefused([Parent.issue(Title, "Already used")])
+    expect(form().getFieldError(Title))->toEqual(Some("Already used"))
+    expect(form().getStatus())->toEqual({formState: Errored, isDirty: false})
+    await act(() => form().handleChange(Subtitle, "S"))
+    expect(form().getFieldError(Title))->toEqual(Some("Already used"))
+    await act(() => form().handleChange(Title, "Other"))
+    expect(form().getFieldError(Title))->toEqual(None)
+    await act(() => form().submit())
+    expect((form().getStatus().formState, sent.contents))->toEqual((Valid, 2))
+  })
+
+  test("a refused field never blocks sending again: the server decides", async () => {
+    let (form, _, sent) = await mountRefused([Parent.issue(Title, "Already used")])
+    await act(() => form().submit())
+    expect((form().getStatus().formState, sent.contents))->toEqual((Valid, 2))
+    expect(form().getFieldError(Title))->toEqual(None)
+  })
+
+  test("the server refuses a field of a list item: the error follows the item", async () => {
+    let (form, item, _) = await mountRefused(
+      [Child.issue(Name, "Unknown")]->Rule.under([Name("Items"), Index(1)]),
+    )
+    expect(item().getFieldError(Name))->toEqual(Some("Unknown"))
+    await act(() => form().arrayRemoveByIndex(Items, 0))
+    expect(item().getFieldError(Name))->toEqual(Some("Unknown"))
+    await act(() => item().handleChange(Name, "d"))
+    expect(item().getFieldError(Name))->toEqual(None)
+  })
+
+  test("a field and the whole form can be refused together", async () => {
+    let (form, _, _) = await mountRefused([
+      {path: [], message: "Order refused"},
+      Parent.issue(Title, "Already used"),
+    ])
+    expect(form().getStatus().formState)->toEqual(SubmitFailed(Some("Order refused")))
+    expect(form().getFieldError(Title))->toEqual(Some("Already used"))
+  })
+
+  test("addErrors shows an error at once, also from a nested form", async () => {
+    let (parent, child) = await mountWithChild(~initialState={...valid, child: Some(named("a"))})
+    await act(() => child().addErrors([Child.issue(Name, "Taken")]))
+    expect(child().getFieldError(Name))->toEqual(Some("Taken"))
+    expect(parent().validateExcept([]))->toEqual(false)
+    await act(() => child().handleChange(Name, "b"))
+    expect(child().getFieldError(Name))->toEqual(None)
   })
 })
 
