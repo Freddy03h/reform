@@ -16,6 +16,29 @@ let positive: ReForm.Rule.t<float, float> = price =>
 let positive = ReForm.Rule.ensure(price => price > 0., "Must be more than 0")
 ```
 
+## A rule only computes
+
+ReForm calls `parse` **while rendering**: when the form opens, at every change and at every submit.
+In development, `StrictMode` calls it twice. So a rule, like a component, only computes its result:
+
+- **No request, no `setState`, no write anywhere.** To ask a server, use
+  [an effect and `addErrors`](../use-cases/username.mdx), or answer from
+  [`onSubmit`](./sending.md).
+- **No exception.** It would go through the component, as any error thrown while rendering, and take
+  the page down unless an error boundary catches it. When you call a function that may throw, turn the
+  exception into an error:
+
+```rescript
+let json = ReForm.Rule.ensure(text =>
+  switch JSON.parseOrThrow(text) {
+  | _ => true
+  | exception _ => false
+  }
+, "Not valid JSON")
+```
+
+- **Nothing slow**, since it runs at every keystroke.
+
 ## Sending what was typed: `rules`
 
 When the values are sent as they are, list the rules. The function receives all the values, so a
@@ -119,4 +142,4 @@ With a schema library, wrap it in a function that returns a `result`.
 ## Translated messages
 
 Messages are strings. Build the rules inside a function that receives your translations, and call it
-where you call `use`.
+where you call `useForm`.

@@ -21,6 +21,7 @@ let useForm: (
 
 Creates the state of the form, in the component that calls it. The functions may change on every
 render: the latest ones are used. `initialState` is only read once.
+`parse` runs while rendering, so it must [only compute](./guides/rules.md#a-rule-only-computes).
 
 ### `submission`
 

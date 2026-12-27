@@ -13,6 +13,7 @@ export default {
       label: "Guides",
       collapsed: false,
       items: [
+        "how-it-works",
         "rules",
         "errors",
         "sending",

@@ -66,9 +66,10 @@ once the values are valid.
 
 <Example of={Login} files={{ "Login.res": login }} />
 
-- `Form.useForm` creates the form. `onSubmit` only runs when `parse` accepts the values. `Form.promise`
-  is there for functions that return a promise: `Ok()` means saved. There is
-  [more to do with a submit](./guides/sending.md).
+- `Form.useForm` creates the form, a reducer with side effects: see
+  [How it works](./guides/how-it-works.md).
+- `onSubmit` only runs when `parse` accepts the values. `Form.promise` is there for functions that
+  return a promise: `Ok()` means saved. There is [more to do with a submit](./guides/sending.md).
 - `Form.Provider` gives the form to every component inside it.
 - `form.values` holds what was typed, wherever you [need to read it](./guides/rendering.md).
 - `Form.Field` gives the value of one field, its error, and the function that changes it. What you

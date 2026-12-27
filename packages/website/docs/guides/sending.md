@@ -6,6 +6,7 @@ description: "Submit, wait for the server, show what it refused, and what to do 
 `onSubmit` is a side effect, in the sense of
 [ReScript React Update](https://github.com/bloodyowl/rescript-react-update): a function that starts
 some work, answers later by sending something, and may return a function that cancels the work.
+[How it works](./how-it-works.md) explains this idea if you do not know it.
 
 It only runs when `parse` accepts the values, and receives:
 
