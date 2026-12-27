@@ -67,7 +67,7 @@ module Emails = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={emails: ["ada@example.com", ""]},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

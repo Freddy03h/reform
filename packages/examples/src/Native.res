@@ -64,7 +64,7 @@ module Submit = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={recipient: "", weight: "", isFragile: false},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async parcel => {

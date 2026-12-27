@@ -1,8 +1,7 @@
+module Equal = ReForm__Equal
 module Helpers = ReForm__Helpers
 module Rule = ReForm__Rule
 module Store = ReForm__Store
-module Update = ReForm__Update
-module Watch = ReForm__Watch
 
 module type Config = {
   @@uncurried.swap
@@ -28,17 +27,19 @@ type validationStrategy =
   | OnChange
   | OnDemand
 
+type fieldError = {name: string, message: string}
+
 // The whole form, without the type of its values. The same at every nesting level.
 type root = {
-  getStore: unit => Store.t,
-  subscribe: (unit => unit) => unit => unit,
-  getValidationStrategy: unit => validationStrategy,
+  store: Store.t,
+  // Both keep their identity until their content changes: what reads them renders less often
+  status: status,
+  errors: array<fieldError>,
+  validationStrategy: validationStrategy,
   submit: unit => unit,
   resetForm: unit => unit,
   // The current values become the saved ones
   restart: unit => unit,
-  // The form leaves the page: runs the cancel function of a pending submit
-  cancel: unit => unit,
 }
 
 // How a submit ends: everything is saved, some fields are refused, or the whole form failed.
@@ -49,10 +50,11 @@ type answer =
   | Failed(string)
 
 // Window on a part of the form: the whole root, a nested form or an array item. It owns no state.
-// `update` always receives the latest values, so several writes in the same event add up.
 type scope<'value> = {
   path: string,
-  read: unit => 'value,
+  value: 'value,
+  // Always receives the latest values, so several writes in the same event add up. Its identity never
+  // changes: what depends on it can be memoized.
   update: (('value, Store.t) => ('value, Store.t)) => unit,
   root: root,
 }
@@ -78,45 +80,45 @@ type fieldInterface<'value> = {
   value: 'value,
 }
 
-let rootContext: React.Context.t<option<root>> = React.createContext(None)
-
-module RootProvider = {
-  let make = React.Context.provider(rootContext)
-}
-
-let getStatus = root => {
-  let {formState, isDirty}: Store.t = root.getStore()
-  {formState, isDirty}
-}
+let missingProvider = "ReForm: this component must be rendered inside the Provider of its form"
 
 let useInProviderExn = context =>
-  React.useContext(context)->Option.getOrThrow(
-    ~message="ReForm: this component must be rendered inside the Provider of its form",
-  )
+  React.useContext(context)->Option.getOrThrow(~message=missingProvider)
 
-let useRootExn = () => useInProviderExn(rootContext)
+let statusContext: React.Context.t<option<status>> = React.createContext(None)
+let errorsContext: React.Context.t<option<array<fieldError>>> = React.createContext(None)
 
-// Status of the whole form, readable from any level without knowing its type
-let useStatus = () => {
-  let root = useRootExn()
-  Watch.use(~subscribe=root.subscribe, () => getStatus(root))
+module StatusProvider = {
+  let make = React.Context.provider(statusContext)
 }
 
-type fieldError = {name: string, message: string}
+module ErrorsProvider = {
+  let make = React.Context.provider(errorsContext)
+}
 
-let getErrors = (root): array<fieldError> => {
-  let store: Store.t = root.getStore()
+// Status of the whole form, readable from any level without knowing its type. Renders again when the
+// status changes, not at every keystroke.
+let useStatus = () => useInProviderExn(statusContext)
+
+// Visible errors of the whole form, in the order of the rules
+let useErrors = () => useInProviderExn(errorsContext)
+
+let visibleErrors = (store: Store.t) =>
   store.errors
   ->Dict.toArray
   ->Array.filter(((name, _)) => name != "" && store->Store.isShown(name))
   ->Array.map(((name, message)) => {name, message})
+
+// Draws a field. Being memoized, it only calls `render` again when the field or `render` changed.
+type fieldProps<'value> = {
+  field: fieldInterface<'value>,
+  render: fieldInterface<'value> => React.element,
 }
 
-// Visible errors of the whole form, in the order of the rules
-let useErrors = () => {
-  let root = useRootExn()
-  Watch.use(~subscribe=root.subscribe, () => getErrors(root))
-}
+let memoField = React.memo(React.component(({field, render}: fieldProps<unknown>) => render(field)))
+
+external fieldOf: React.component<fieldProps<unknown>> => React.component<fieldProps<'value>> =
+  "%identity"
 
 // A constructor without argument compiles to its name: `Title` is "Title". The one of an array item,
 // `TagsAt(0)`, is an object: it stands for the first item of `Tags`.
@@ -140,7 +142,7 @@ external toArray: 'a => array<unknown> = "%identity"
 let forgetReplaced = (store, path, before: 'a, after: 'a) =>
   if Array.isArray(before) && Array.isArray(after) {
     store->Store.reconcile(path, toArray(before), toArray(after))
-  } else if Watch.isPlain(after) {
+  } else if Equal.isPlain(after) {
     store->Store.hideContent(path)
   } else {
     store
@@ -153,12 +155,13 @@ module Make = (Config: Config) => {
 
   type api = {
     scope: scope<Config.state>,
-    // One-off reads, for an event handler. To render a value: `useWatch`.
-    getValues: unit => Config.state,
+    // As everything in React, they are the ones of the last render
+    values: Config.state,
+    // The next three are about the whole form, also in a nested one
+    formState: formState,
+    isDirty: bool,
+    errors: array<fieldError>,
     getFieldError: 'a. Config.field<'a> => option<string>,
-    // Visible errors of the whole form, as `useErrors`
-    getErrors: unit => array<fieldError>,
-    getStatus: unit => status,
     handleChange: 'a. (Config.field<'a>, 'a) => unit,
     arrayPush: 'a. (Config.field<array<'a>>, 'a) => unit,
     arrayUpdateByIndex: 'a. (~field: Config.field<array<'a>>, ~index: int, 'a) => unit,
@@ -248,79 +251,89 @@ module Make = (Config: Config) => {
   module Provider = {
     @react.component
     let make = (~value: api, ~children) =>
-      <RootProvider value={Some(value.scope.root)}>
-        <Context value={Some(value)}> {children} </Context>
-      </RootProvider>
+      <StatusProvider value={Some(value.scope.root.status)}>
+        <ErrorsProvider value={Some(value.scope.root.errors)}>
+          <Context value={Some(value)}> {children} </Context>
+        </ErrorsProvider>
+      </StatusProvider>
   }
 
-  // Never renders the component again: see `useWatch` and `useField`
+  // The closest form of this type. Renders again when the form changes.
   let useFormExn = () => useInProviderExn(formContext)
 
-  // Values read by the component, which only renders again when they change
-  let useWatch = ({scope}: api, select: Config.state => 'selected) =>
-    Watch.use(~subscribe=scope.root.subscribe, () => select(scope.read()))
+  let pathIn = (store, path, field) => store->Store.resolve(path, segmentsOf(field))
+
+  // Writes a field: `forget` updates what is known about its previous content
+  let changeWith = ({path, update, root: {validationStrategy}}: scope<_>, field, fn, forget) =>
+    update((values, store) => {
+      let before = Config.get(values, field)
+      let after = fn(before)
+      let ownPath = store->pathIn(path, field)
+      let store = store->forget(ownPath, before, after)->Store.dropGiven(ownPath)
+      (
+        Config.set(values, field, after),
+        switch validationStrategy {
+        | OnChange => store->Store.showOnly(ownPath)
+        | OnDemand => store
+        },
+      )
+    })
+
+  let change = (scope, field, fn) => scope->changeWith(field, fn, forgetReplaced)
+
+  let showFields = ({path, update}: scope<_>, fields) =>
+    update((values, store) => (
+      values,
+      fields->Array.reduce(store, (store, Field(field)) =>
+        store->Store.show(store->pathIn(path, field))
+      ),
+    ))
 
   let useField = field => {
-    let {scope, getFieldError, handleChange, validateField} = useFormExn()
-    let (name, value, error) = Watch.use(~subscribe=scope.root.subscribe, () => (
-      scope.root.getStore()->Store.resolve(scope.path, segmentsOf(field)),
-      Config.get(scope.read(), field),
-      getFieldError(field),
-    ))
-    {
-      name,
-      value,
-      error,
-      handleChange: value => handleChange(field, value),
-      validate: () => validateField(field),
-    }
+    let {scope, getFieldError} = useFormExn()
+    let {path, update, root: {store, validationStrategy}} = scope
+
+    let name = store->pathIn(path, field)
+    let value = Config.get(scope.value, field)
+    let error = getFieldError(field)
+
+    // `TagsAt(0)` is a new object each time: compare what it stands for
+    let position = Store.empty->pathIn("", field)
+    let (handleChange, validate) = React.useMemo4(
+      () => (value => scope->change(field, _ => value), () => scope->showFields([Field(field)])),
+      (path, update, validationStrategy, position),
+    )
+
+    React.useMemo5(
+      () => {name, value, error, handleChange, validate},
+      (name, value, error, handleChange, validate),
+    )
   }
 
   module Field = {
     @react.component
     let make = (~field: Config.field<'a>, ~render: fieldInterface<'a> => React.element) =>
-      render(useField(field))
+      React.createElement(fieldOf(memoField), {field: useField(field), render})
   }
 
-  let arrayPath = ({path, root}: scope<Config.state>, field) =>
-    root.getStore()->Store.resolve(path, segmentsOf(field))
-
-  let itemKeysOf = ({scope}: api, field: Config.field<array<'a>>) =>
-    Watch.use(~subscribe=scope.root.subscribe, () =>
-      scope.root.getStore()->Store.keysOf(
-        arrayPath(scope, field),
-        ~length=Config.get(scope.read(), field)->Array.length,
-      )
+  let itemKeysOf = ({path, value, root}: scope<Config.state>, field: Config.field<array<'a>>) =>
+    root.store->Store.keysOf(
+      root.store->pathIn(path, field),
+      ~length=Config.get(value, field)->Array.length,
     )
 
   // React keys of the items of an array, stable when it changes. For an array of plain values, such
   // as strings; `nestedArrayField` takes care of an array of forms.
-  let useItemKeys = field => useFormExn()->itemKeysOf(field)
+  let useItemKeys = field => useFormExn().scope->itemKeysOf(field)
 
   // The api is the same at every level: only the window changes
   let makeApi = (scope: scope<Config.state>): api => {
-    let {path, read, update, root} = scope
-    let pathOf = (store, field) => store->Store.resolve(path, segmentsOf(field))
-
-    let changeWith = (field, fn, forget) =>
-      update((values, store) => {
-        let before = Config.get(values, field)
-        let after = fn(before)
-        let ownPath = store->pathOf(field)
-        let store = store->forget(ownPath, before, after)->Store.dropGiven(ownPath)
-        (
-          Config.set(values, field, after),
-          switch root.getValidationStrategy() {
-          | OnChange => store->Store.showOnly(ownPath)
-          | OnDemand => store
-          },
-        )
-      })
-
-    let change = (field, fn) => changeWith(field, fn, forgetReplaced)
+    let {path, value, update, root} = scope
+    let {store} = root
+    let pathOf = field => store->pathIn(path, field)
 
     let keepItems = (field, isKept) =>
-      changeWith(
+      scope->changeWith(
         field,
         items => items->Array.filterWithIndex(isKept),
         (store, path, before, _) =>
@@ -329,42 +342,31 @@ module Make = (Config: Config) => {
           ),
       )
 
-    let validateFields = fields => {
-      update((values, store) => (
-        values,
-        fields->Array.reduce(store, (store, Field(field)) =>
-          store->Store.show(store->pathOf(field))
-        ),
-      ))
-      let store = root.getStore()
-      !(fields->Array.some((Field(field)) => store->Store.hasErrors(store->pathOf(field))))
-    }
-
     {
       scope,
-      getValues: read,
-      getFieldError: field => {
-        let store = root.getStore()
-        store->Store.shownError(store->pathOf(field))
-      },
-      getErrors: () => getErrors(root),
-      getStatus: () => getStatus(root),
-      handleChange: (field, value) => change(field, _ => value),
-      arrayPush: (field, entry) => change(field, items => items->Array.concat([entry])),
+      values: value,
+      formState: root.status.formState,
+      isDirty: root.status.isDirty,
+      errors: root.errors,
+      getFieldError: field => store->Store.shownError(pathOf(field)),
+      handleChange: (field, value) => scope->change(field, _ => value),
+      arrayPush: (field, entry) => scope->change(field, items => items->Array.concat([entry])),
       arrayUpdateByIndex: (~field, ~index, value) =>
-        change(field, items =>
+        scope->change(field, items =>
           items->Array.mapWithIndex((current, i) => i == index ? value : current)
         ),
       arrayRemoveBy: (field, predicate) => keepItems(field, (item, _) => !predicate(item)),
       arrayRemoveByIndex: (field, index) => keepItems(field, (_, i) => i != index),
-      validateField: field => validateFields([Field(field)])->ignore,
-      validateFields,
+      validateField: field => scope->showFields([Field(field)]),
+      validateFields: fields => {
+        scope->showFields(fields)
+        !(fields->Array.some((Field(field)) => store->Store.hasErrors(pathOf(field))))
+      },
       // For a form in steps: checks the current step without flagging the fields of the next ones
       validateExcept: excluded => {
-        let pathsOf = store => excluded->Array.map((Field(field)) => store->pathOf(field))
-        update((values, store) => (values, store->Store.showExcept(path, store->pathsOf)))
-        let store = root.getStore()
-        !(store->Store.hasErrors(path, ~except=store->pathsOf))
+        let pathsIn = store => excluded->Array.map((Field(field)) => store->pathIn(path, field))
+        update((values, store) => (values, store->Store.showExcept(path, store->pathsIn)))
+        !(store->Store.hasErrors(path, ~except=store->pathsIn))
       },
       addErrors: issues =>
         update((values, store) => {
@@ -383,36 +385,24 @@ module Make = (Config: Config) => {
     }
   }
 
-  let nested: nested<Config.state> = React.component(({scope, children}) => {
-    let api = React.useMemo1(() => makeApi(scope), [scope])
-    <Provider value=api> {children} </Provider>
-  })
+  let useApi = ({path, value, update, root} as scope) =>
+    React.useMemo4(() => makeApi(scope), (path, value, update, root))
 
-  // A component may read its window right after its value is gone, before its parent removes it: it
-  // then gets the last known value.
-  let makeScope = (parent: scope<Config.state>, ~path, ~get, ~set): scope<'value> => {
-    let last = ref(None)
-    {
-      path,
-      root: parent.root,
-      read: () => {
-        switch get(parent.read(), parent.root.getStore()) {
-        | Some(_) as found => last := found
-        | None => ()
+  let nested: nested<Config.state> = React.component(({scope, children}) =>
+    <Context value={Some(useApi(scope))}> {children} </Context>
+  )
+
+  // Writes a part of the values through the window that contains it
+  let narrow = (update, ~get, ~set) =>
+    fn =>
+      update((values, store) =>
+        switch get(values, store) {
+        | None => (values, store)
+        | Some(value) =>
+          let (value, changed) = fn(value, store)
+          (set(values, store, value), changed)
         }
-        last.contents->Option.getOrThrow
-      },
-      update: fn =>
-        parent.update((values, store) =>
-          switch get(values, store) {
-          | None => (values, store)
-          | Some(value) =>
-            let (value, changed) = fn(value, store)
-            (set(values, store, value), changed)
-          }
-        ),
-    }
-  }
+      )
 
   // The following functions make the component that opens a nested form. It renders nothing when the
   // value is missing. Call them once, at module level.
@@ -425,19 +415,22 @@ module Make = (Config: Config) => {
     nested: nested<'value>,
   ): React.component<children> =>
     React.component(({children}: children) => {
-      let api = useFormExn()
-      let isPresent = useWatch(api, values => get(Config.get(values, field))->Option.isSome)
-      let scope = React.useMemo1(
+      let {path, value, update, root} = useFormExn().scope
+      let update = React.useMemo1(
         () =>
-          makeScope(
-            api.scope,
-            ~path=api.scope.root.getStore()->Store.resolve(api.scope.path, segmentsOf(field)),
+          update->narrow(
             ~get=(values, _) => get(Config.get(values, field)),
             ~set=(values, _, value) => Config.set(values, field, set(value)),
           ),
-        [api],
+        [update],
       )
-      isPresent ? React.createElement(nested, {scope, children}) : React.null
+
+      switch get(Config.get(value, field)) {
+      | None => React.null
+      | Some(value) =>
+        let scope = {path: root.store->pathIn(path, field), value, update, root}
+        React.createElement(nested, {scope, children})
+      }
     })
 
   let nestedField = (field: Config.field<'value>, nested) =>
@@ -446,20 +439,30 @@ module Make = (Config: Config) => {
   let nestedOptionField = (field: Config.field<option<'value>>, nested) =>
     nestedCaseField(field, ~get=value => value, ~set=value => Some(value), nested)
 
-  type itemProps = {api: api, itemKey: string, children: React.element}
+  type itemProps<'value> = {
+    // The one of the array, and of the form that holds it
+    path: string,
+    update: ((Config.state, Store.t) => (Config.state, Store.t)) => unit,
+    root: root,
+    value: 'value,
+    itemKey: string,
+    index: int,
+    children: (~index: int) => React.element,
+  }
 
   let nestedArrayField = (
     field: Config.field<array<'value>>,
     nested: nested<'value>,
   ): React.component<itemChildren> => {
-    let item = React.component(({api: {scope}, itemKey, children}) => {
-      let scope = React.useMemo2(() => {
-        let path = arrayPath(scope, field)
+    let item = React.component((
+      {path, update, root, value, itemKey, index, children}: itemProps<'value>,
+    ) => {
+      // The index may have changed since the last render, the key never does
+      let update = React.useMemo3(() => {
         let indexIn = (store, items) =>
           store->Store.keysOf(path, ~length=items->Array.length)->Array.indexOf(itemKey)
-        makeScope(
-          scope,
-          ~path=Store.join(path, itemKey),
+
+        update->narrow(
           ~get=(values, store) => {
             let items = Config.get(values, field)
             items->Array.get(store->indexIn(items))
@@ -474,28 +477,31 @@ module Make = (Config: Config) => {
             )
           },
         )
-      }, (scope, itemKey))
+      }, (path, update, itemKey))
+
+      // The same element as long as nothing asks for another one: only what reads the form renders
+      let children = React.useMemo2(() => children(~index), (children, index))
+
+      let scope = {path: Store.join(path, itemKey), value, update, root}
       React.createElement(nested, {scope, children})
     })
 
+    // A change in an item leaves the other ones alone
+    let item = React.memo(item)
+
     React.component(({children}: itemChildren) => {
-      let api = useFormExn()
-      api
-      ->itemKeysOf(field)
-      ->Array.mapWithIndex((itemKey, index) =>
-        <React.Fragment key=itemKey>
-          {React.createElement(item, {api, itemKey, children: children(~index)})}
-        </React.Fragment>
-      )
+      let {path, update, root, value} as scope = useFormExn().scope
+      let keys = scope->itemKeysOf(field)
+      let path = root.store->pathIn(path, field)
+
+      Config.get(value, field)
+      ->Array.mapWithIndex((value, index) => {
+        let itemKey = keys->Array.getUnsafe(index)
+        let props = {path, update, root, value, itemKey, index, children}
+        React.jsxKeyed(item, props, ~key=itemKey, ())
+      })
       ->React.array
     })
-  }
-
-  type config<'output> = {
-    parse: Rule.t<Config.state, 'output>,
-    onSubmit: submission<'output> => option<unit => unit>,
-    onSubmitFail: api => unit,
-    validationStrategy: validationStrategy,
   }
 
   type snapshot = {
@@ -503,169 +509,64 @@ module Make = (Config: Config) => {
     // Last values known to the server: what `resetForm` restores
     saved: Config.state,
     store: Store.t,
-    // Number of the last submit: an answer to an older one is ignored
-    attempt: int,
-    cancel: option<unit => unit>,
+    // Both are read from `store`
+    status: status,
+    errors: array<fieldError>,
   }
 
   type action =
     | Write((Config.state, Store.t) => (Config.state, Store.t))
     | Submit
-    | Started(int, option<unit => unit>)
-    | Answer(int, Config.state, answer)
-    | Reset(Config.state)
-    | Leave
+    | Answer(Config.state, answer)
+    // The component left while the request was pending
+    | Cancelled
+    | Reset
+    | Restart
 
-  let makeRoot = (~initialState, config: React.ref<config<'output>>): api => {
-    let withErrors = ({values, store} as snapshot) => {
-      ...snapshot,
-      store: store->Store.withIssues(
-        switch config.current.parse(values) {
-        | Ok(_) => []
-        | Error(issues) => issues
-        },
-      ),
-    }
-
-    let settle = ({values, saved, store} as snapshot, ~isChanged) => {
-      ...snapshot,
-      store: store->Store.settle(~isDirty=!Watch.isEqual(values, saved), ~isChanged),
-    }
-
-    let withFormState = ({store} as snapshot, formState) => {
-      ...snapshot,
-      store: {...store, formState},
-    }
-
-    let form = ref(None)
-    let withForm = fn => form.contents->Option.forEach(fn)
-
-    let reducer = (snapshot, action): Update.update<snapshot, action> => {
-      let {values, saved, store, attempt, cancel} = snapshot
-      let isSubmitting = store.formState == Submitting
-
-      switch action {
-      | Write(fn) =>
-        let (values, store) = fn(values, store)
-        Update(
-          {...snapshot, values, store}
-          ->withErrors
-          ->settle(~isChanged=values !== snapshot.values),
-        )
-
-      | Submit if isSubmitting => NoUpdate
-
-      | Submit =>
-        let store = {...store, given: dict{}}->Store.show("")
-
-        switch config.current.parse(values) {
-        | Ok(output) =>
-          let id = attempt + 1
-          UpdateWithSideEffects(
-            {
-              ...snapshot,
-              store: {...store, errors: dict{}, formState: Submitting},
-              attempt: id,
-            },
-            send =>
-              withForm(form => {
-                let answer = answer => send(Answer(id, values, answer))
-                switch config.current.onSubmit({output, form, send: answer}) {
-                | cancel => send(Started(id, cancel))
-                | exception error =>
-                  Console.error(error)
-                  answer(Refused([]))
-                }
-              }),
-          )
-
-        | Error(issues) =>
-          // An error of the whole form has no field to be shown on
-          let formState = switch issues->Array.find(({path}) => path->Array.isEmpty) {
-          | Some({message}) => SubmitFailed(Some(message))
-          | None => Errored
-          }
-          UpdateWithSideEffects(
-            {...snapshot, store}->withErrors->withFormState(formState),
-            _ => withForm(config.current.onSubmitFail),
-          )
-        }
-
-      // The form was reset or sent again meanwhile, or this submit already has its answer
-      | Started(id, _) | Answer(id, _, _) if !isSubmitting || id != attempt => NoUpdate
-
-      | Started(_, None) => NoUpdate
-      | Started(_, cancel) => Update({...snapshot, cancel})
-
-      | Answer(_, sent, Saved) =>
-        // What changed while sending is not saved
-        let isDirty = !Watch.isEqual(values, sent)
-        Update({
-          ...snapshot,
-          saved: sent,
-          store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
-          cancel: None,
-        })
-
-      | Answer(_, _, Refused(issues)) =>
-        let (store, whole) = store->Store.give("", issues)
-        let isOnFields = whole == None && !(issues->Array.isEmpty)
-        Update(
-          {...snapshot, store, cancel: None}
-          ->withErrors
-          ->withFormState(isOnFields ? Errored : SubmitFailed(whole)),
-        )
-
-      | Answer(_, _, Failed(message)) =>
-        Update({...snapshot, cancel: None}->withFormState(SubmitFailed(Some(message))))
-
-      | Reset(values) =>
-        UpdateWithSideEffects(
-          {values, saved: values, store: Store.empty, attempt, cancel: None}->withErrors,
-          _ => cancel->Option.forEach(cancel => cancel()),
-        )
-
-      | Leave =>
-        switch cancel {
-        | None => NoUpdate
-        | Some(cancel) =>
-          UpdateWithSideEffects(
-            {...snapshot, cancel: None}
-            ->withFormState(Watch.isEqual(values, saved) ? Pristine : Dirty)
-            ->withErrors,
-            _ => cancel(),
-          )
-        }
-      }
-    }
-
-    let {getState, send, subscribe} = Update.make(
-      reducer,
-      withErrors({
-        values: initialState,
-        saved: initialState,
-        store: Store.empty,
-        attempt: 0,
-        cancel: None,
-      }),
-    )
-
-    let api = makeApi({
-      path: "",
-      read: () => getState().values,
-      update: fn => send(Write(fn)),
-      root: {
-        getStore: () => getState().store,
-        subscribe,
-        getValidationStrategy: () => config.current.validationStrategy,
-        submit: () => send(Submit),
-        resetForm: () => send(Reset(getState().saved)),
-        restart: () => send(Reset(getState().values)),
-        cancel: () => send(Leave),
+  let withErrors = ({values, store} as state, parse) => {
+    ...state,
+    store: store->Store.withIssues(
+      switch parse(values) {
+      | Ok(_) => []
+      | Error(issues) => issues
       },
-    })
-    form := Some(api)
-    api
+    ),
+  }
+
+  let withFormState = ({store} as state, formState) => {...state, store: {...store, formState}}
+
+  // Most changes leave the errors and the status as they were. Keeping the previous objects tells the
+  // memoized components that nothing changed for them.
+  let publish = (state, ~previous) => {
+    let store = Equal.keep(state.store, ~previous=previous.store)
+    {
+      ...state,
+      store,
+      status: Equal.keep(
+        {formState: store.formState, isDirty: store.isDirty},
+        ~previous=previous.status,
+      ),
+      errors: Equal.keep(visibleErrors(store), ~previous=previous.errors),
+    }
+  }
+
+  let start = (values, parse) =>
+    {
+      values,
+      saved: values,
+      store: Store.empty,
+      status: {formState: Pristine, isDirty: false},
+      errors: [],
+    }->withErrors(parse)
+
+  let rootOf = ({store, status, errors}, ~send, ~validationStrategy) => {
+    store,
+    status,
+    errors,
+    validationStrategy,
+    submit: () => send(Submit),
+    resetForm: () => send(Reset),
+    restart: () => send(Restart),
   }
 
   // `parse` converts the input, and `onSubmit` receives its result.
@@ -676,21 +577,158 @@ module Make = (Config: Config) => {
   // and ignores further submits. With async/await: `~onSubmit=Form.promise(async values => …)`.
   //
   // `onSubmitFail` runs when a rule refuses the input.
-  let use = (
+  let useForm = (
     ~initialState,
     ~parse: Rule.t<Config.state, 'output>,
     ~onSubmit: submission<'output> => option<unit => unit>,
     ~onSubmitFail=(_: api) => (),
     ~validationStrategy=OnDemand,
   ): api => {
-    let latest = {parse, onSubmit, onSubmitFail, validationStrategy}
-    let config = React.useRef(latest)
-    React.useInsertionEffectOnEveryRender(() => {
-      config.current = latest
+    // Forgets the pending submit, and cancels its work. Only used by side effects.
+    let pending = React.useRef(() => ())
+
+    let formOf = ({state, send}: ReactUpdate.self<action, snapshot>) =>
+      makeApi({
+        path: "",
+        value: state.values,
+        update: fn => send(Write(fn)),
+        root: state->rootOf(~send, ~validationStrategy),
+      })
+
+    let runSubmit = (output, values, {send} as self: ReactUpdate.self<action, snapshot>) => {
+      let isOver = ref(false)
+      let cancel = ref(None)
+
+      let answer = answer =>
+        if !isOver.contents {
+          isOver := true
+          send(Answer(values, answer))
+        }
+
+      let stop = () =>
+        if !isOver.contents {
+          isOver := true
+          cancel.contents->Option.forEach(cancel => cancel())
+        }
+
+      pending.current = stop
+
+      switch onSubmit({output, form: formOf(self), send: answer}) {
+      | cancelWork => cancel := cancelWork
+      | exception error =>
+        Console.error(error)
+        answer(Refused([]))
+      }
+
+      // Without a function to cancel it, the work goes on
+      cancel.contents->Option.map(_ =>
+        () =>
+          if !isOver.contents {
+            stop()
+            send(Cancelled)
+          }
+      )
+    }
+
+    let cancelPending = _ => {
+      pending.current()
       None
-    })
-    let (form, _) = React.useState(() => makeRoot(~initialState, config))
-    React.useEffect1(() => Some(form.scope.root.cancel), [form])
-    form
+    }
+
+    let reducer = ({values, saved, store} as state, action): ReactUpdate.update<
+      action,
+      snapshot,
+    > => {
+      let isSubmitting = store.formState == Submitting
+
+      switch action {
+      | Write(fn) =>
+        let (next, store) = fn(values, store)
+        let {store} as state = {...state, values: next, store}->withErrors(parse)
+        Update({
+          ...state,
+          store: store->Store.settle(
+            ~isDirty=!Equal.isEqual(next, saved),
+            ~isChanged=next !== values,
+          ),
+        })
+
+      | Submit if isSubmitting => NoUpdate
+
+      | Submit =>
+        let store = {...store, given: dict{}}->Store.show("")
+
+        switch parse(values) {
+        | Ok(output) =>
+          UpdateWithSideEffects(
+            {...state, store: {...store, errors: dict{}, formState: Submitting}},
+            self => runSubmit(output, values, self),
+          )
+
+        | Error(issues) =>
+          // An error of the whole form has no field to be shown on
+          let formState = switch issues->Array.find(({path}) => path->Array.isEmpty) {
+          | Some({message}) => SubmitFailed(Some(message))
+          | None => Errored
+          }
+          UpdateWithSideEffects(
+            {...state, store}->withErrors(parse)->withFormState(formState),
+            self => {
+              onSubmitFail(formOf(self))
+              None
+            },
+          )
+        }
+
+      // The form was reset meanwhile
+      | Answer(_) | Cancelled if !isSubmitting => NoUpdate
+
+      | Answer(sent, Saved) =>
+        // What changed while sending is not saved
+        let isDirty = !Equal.isEqual(values, sent)
+        Update({
+          ...state,
+          saved: sent,
+          store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
+        })
+
+      | Answer(_, Refused(issues)) =>
+        let (store, whole) = store->Store.give("", issues)
+        let isOnFields = whole == None && !(issues->Array.isEmpty)
+        Update(
+          {...state, store}
+          ->withErrors(parse)
+          ->withFormState(isOnFields ? Errored : SubmitFailed(whole)),
+        )
+
+      | Answer(_, Failed(message)) => Update(state->withFormState(SubmitFailed(Some(message))))
+
+      | Cancelled =>
+        Update(state->withErrors(parse)->withFormState(store.isDirty ? Dirty : Pristine))
+
+      | Reset => UpdateWithSideEffects(start(saved, parse), cancelPending)
+      | Restart => UpdateWithSideEffects(start(values, parse), cancelPending)
+      }
+    }
+
+    let (state, send) = ReactUpdate.useReducerWithMapState(
+      (state, action) =>
+        switch reducer(state, action) {
+        | Update(next) => Update(next->publish(~previous=state))
+        | UpdateWithSideEffects(next, sideEffect) =>
+          UpdateWithSideEffects(next->publish(~previous=state), sideEffect)
+        | (NoUpdate | SideEffects(_)) as update => update
+        },
+      () => start(initialState, parse),
+    )
+
+    let update = React.useCallback1(fn => send(Write(fn)), [send])
+
+    let root = React.useMemo3(
+      () => state->rootOf(~send, ~validationStrategy),
+      (state.store, send, validationStrategy),
+    )
+
+    useApi({path: "", value: state.values, update, root})
   }
 }

@@ -31,12 +31,12 @@ let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
 
 // 3. The components
 
-// Any component of the form can watch the values: ReForm needs no option for that
+// Any component of the form can follow the values: ReForm needs no option for that
 module Autosave = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let note = form->Form.useWatch(({note}) => note)
+    let {note} = form.values
     let (isKept, setKept) = React.useState(() => false)
 
     // Finds the draft of the last visit
@@ -50,7 +50,7 @@ module Autosave = {
       setKept(_ => false)
 
       let timer = setTimeout(() =>
-        if form.getStatus().isDirty {
+        if form.isDirty {
           Browser.Storage.set(key, note)
           setKept(_ => true)
         }
@@ -65,7 +65,7 @@ module Autosave = {
 
 @react.component
 let make = () => {
-  let form = Form.use(~initialState={note: ""}, ~parse=Form.parse, ~onSubmit)
+  let form = Form.useForm(~initialState={note: ""}, ~parse=Form.parse, ~onSubmit)
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

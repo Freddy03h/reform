@@ -39,7 +39,7 @@ module Form = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={name: "", price: "", stock: ""},
     ~parse=Form.parse,
     // Receives a product, not strings

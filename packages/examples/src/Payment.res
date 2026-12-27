@@ -52,7 +52,7 @@ let spaced = number =>
 
 @react.component
 let make = () => {
-  let form = PaymentForm.use(
+  let form = PaymentForm.useForm(
     ~initialState={method: Card(CardForm.empty)},
     ~parse=PaymentForm.parse,
     ~onSubmit=PaymentForm.promise(async values => {

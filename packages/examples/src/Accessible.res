@@ -78,11 +78,11 @@ module Errors = {
 }
 
 let focusFirstError = (form: Form.api) =>
-  form.getErrors()->Array.get(0)->Option.forEach(({name}) => focus(name))
+  form.errors->Array.get(0)->Option.forEach(({name}) => focus(name))
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={name: "", email: "", reason: ""},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

@@ -62,7 +62,7 @@ module UnsavedChanges = {
 
 @react.component
 let make = (~user: Form.state={name: "Ada", bio: "First programmer"}) => {
-  let form = Form.use(~initialState=user, ~parse=Form.parse, ~onSubmit)
+  let form = Form.useForm(~initialState=user, ~parse=Form.parse, ~onSubmit)
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

@@ -18,7 +18,7 @@ ReForm knows every error of the current values at any time. What changes is whic
 By default, errors wait for the first submit. To show the error of a field as soon as it changes:
 
 ```rescript nocheck
-Form.use(~initialState, ~parse, ~onSubmit, ~validationStrategy=OnChange)
+Form.useForm(~initialState, ~parse, ~onSubmit, ~validationStrategy=OnChange)
 ```
 
 To wait until the user leaves the field, call `validate` in your input:

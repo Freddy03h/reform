@@ -55,7 +55,7 @@ module Results = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let filters = form->Form.useWatch(values => values)
+    let filters = form.values
 
     React.useEffect0(() => {
       form.resetForm(~values=read())
@@ -63,7 +63,7 @@ module Results = {
     })
 
     React.useEffect1(() => {
-      if form.getStatus().isDirty {
+      if form.isDirty {
         write(filters)
       }
       None
@@ -82,7 +82,7 @@ module Results = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState=Form.empty,
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async _ => Ok()),

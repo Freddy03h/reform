@@ -1,6 +1,6 @@
 ---
 title: A large table
-description: "400 inputs, without anything to optimize."
+description: "400 inputs, with one `React.memo`."
 ---
 
 import * as Form from "examples/src/Stock.res.mjs";
@@ -10,6 +10,9 @@ import stock from "examples/src/Stock.res?source";
 import Example from "@site/src/components/Example";
 
 The number next to each input counts its renders. Type somewhere: one number changes, and the total.
+
+The page renders at every keystroke, and the memoized `Table` does not. See
+[Rendering less](../guides/rendering.md#rendering-less).
 
 <Example
   of={Form}

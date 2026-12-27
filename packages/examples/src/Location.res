@@ -26,10 +26,7 @@ let citiesOf = country =>
 module City = {
   @react.component
   let make = () => {
-    let form = Form.useFormExn()
-
-    // Renders again when the country changes
-    let country = form->Form.useWatch(({country}) => country)
+    let {country} = Form.useFormExn().values
 
     <Form.Field
       field=City
@@ -53,7 +50,7 @@ module City = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={country: "", city: ""},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

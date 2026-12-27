@@ -57,7 +57,7 @@ module Status = {
 
 @react.component
 let make = () => {
-  let form = Form.use(~initialState=Form.empty, ~parse=Form.parse, ~onSubmit)
+  let form = Form.useForm(~initialState=Form.empty, ~parse=Form.parse, ~onSubmit)
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

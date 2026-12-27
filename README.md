@@ -57,7 +57,7 @@ module Form = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={email: "", password: ""},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {
@@ -95,7 +95,9 @@ every form.
 - Forms nest in records, options, variants and arrays, and know nothing about where they are used.
 - Errors always match the values, and follow the items of an array.
 - Submitting is a side effect that can be cancelled, with a shortcut for promises.
-- A keystroke renders one input, whatever the size of the form.
+- The state is a [ReScript React Update](https://github.com/bloodyowl/rescript-react-update) reducer in
+  your component: read `form.values` where you need them.
+- Fields are memoized, and ready for React Compiler.
 
 ## Development
 

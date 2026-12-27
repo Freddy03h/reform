@@ -28,7 +28,7 @@ module Availability = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let username = form->Form.useWatch(({username}) => username)
+    let {username} = form.values
 
     React.useEffect1(() => {
       let isCurrent = ref(true)
@@ -59,7 +59,7 @@ module Availability = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={username: ""},
     ~parse=Form.parse,
     // The server has the last word: someone may have been faster

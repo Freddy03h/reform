@@ -45,7 +45,7 @@ let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
 
 The form is `Submitting` until `send`, and ignores further submits: a double click sends once.
 
-Written directly inside `Form.use(~onSubmit=…)`, the function needs no annotation.
+Written directly inside `Form.useForm(~onSubmit=…)`, the function needs no annotation.
 
 ## How it ends
 

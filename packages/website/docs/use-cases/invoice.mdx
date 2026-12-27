@@ -9,7 +9,7 @@ import invoiceForm from "examples/src/InvoiceForm.res?source";
 import invoice from "examples/src/Invoice.res?source";
 import Example from "@site/src/components/Example";
 
-Only the total listens to all the lines, and it renders when the sum changes.
+The total reads the lines in `form.values`, like any React state.
 
 Send it with an incomplete second line, then move this line up: its error follows.
 

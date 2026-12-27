@@ -42,7 +42,7 @@ let mountWithChild = async (~initialState, ~onSubmit=?) => {
   (parent, () => ChildProbe.get(probe))
 }
 
-let isSubmitting = (form: Parent.api) => form.getStatus().formState == Submitting
+let isSubmitting = (form: Parent.api) => form.formState == Submitting
 
 describe("ReForm: submit", () => {
   test("a valid form is sent once, with its values", async () => {
@@ -70,7 +70,7 @@ describe("ReForm: submit", () => {
     )
     await act(() => form().submit())
     expect((sent.contents, failed.contents))->toEqual((0, 1))
-    expect(form().getStatus().formState)->toEqual(Errored)
+    expect(form().formState)->toEqual(Errored)
     expect(form().getFieldError(Title))->toEqual(Some("title required"))
   })
 
@@ -112,11 +112,7 @@ describe("ReForm: submit", () => {
     await act(() => form().submit())
     expect((isSubmitting(form()), sent.contents))->toEqual((true, ["A"]))
     await answer(Ok())
-    expect((
-      isSubmitting(form()),
-      form().getStatus().formState,
-      form().getStatus().isDirty,
-    ))->toEqual((false, Valid, false))
+    expect((isSubmitting(form()), form().formState, form().isDirty))->toEqual((false, Valid, false))
     await act(() => form().submit())
     expect(sent.contents)->toEqual(["A", "A"])
   })
@@ -126,11 +122,11 @@ describe("ReForm: submit", () => {
     await act(() => form().handleChange(Title, "A"))
     await act(() => form().submit())
     await answer(Rule.error("422"))
-    expect((
-      form().getStatus().formState,
-      form().getStatus().isDirty,
-      form().getValues().title,
-    ))->toEqual((SubmitFailed(Some("422")), true, "A"))
+    expect((form().formState, form().isDirty, form().values.title))->toEqual((
+      SubmitFailed(Some("422")),
+      true,
+      "A",
+    ))
     await act(() => form().submit())
     expect(sent.contents->Array.length)->toEqual(2)
   })
@@ -141,7 +137,7 @@ describe("ReForm: submit", () => {
     await act(() => form().handleChange(Title, "B"))
     expect(isSubmitting(form()))->toEqual(true)
     await answer(Ok())
-    expect((form().getStatus().formState, form().getStatus().isDirty))->toEqual((Dirty, true))
+    expect((form().formState, form().isDirty))->toEqual((Dirty, true))
   })
 
   test("an answer that arrives after a reset is ignored", async () => {
@@ -149,7 +145,7 @@ describe("ReForm: submit", () => {
     await act(() => form().submit())
     await act(() => form().resetForm())
     await answer(Rule.error("too late"))
-    expect(form().getStatus().formState)->toEqual(Pristine)
+    expect(form().formState)->toEqual(Pristine)
   })
 })
 
@@ -170,25 +166,25 @@ describe("ReForm: submitting is a side effect", () => {
   test("the form waits for an action", async () => {
     let (form, {output, send}: Parent.submission<Parent.state>, sent) = await mountPending()
     expect(output)->toEqual(valid)
-    expect(form().getStatus().formState)->toEqual(Submitting)
+    expect(form().formState)->toEqual(Submitting)
     await act(() => form().submit())
     expect(sent.contents)->toEqual(1)
     await act(() => send(Saved))
-    expect(form().getStatus().formState)->toEqual(Valid)
+    expect(form().formState)->toEqual(Valid)
   })
 
   test("only the first answer counts", async () => {
     let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending()
     await act(() => send(Refused([Parent.issue(Title, "Already used")])))
     await act(() => send(Saved))
-    expect(form().getStatus().formState)->toEqual(Errored)
+    expect(form().formState)->toEqual(Errored)
     expect(form().getFieldError(Title))->toEqual(Some("Already used"))
   })
 
   test("the whole form can fail, with a message", async () => {
     let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending()
     await act(() => send(Failed("Closed on Sundays")))
-    expect(form().getStatus().formState)->toEqual(SubmitFailed(Some("Closed on Sundays")))
+    expect(form().formState)->toEqual(SubmitFailed(Some("Closed on Sundays")))
   })
 
   test("the form can start again right after the answer", async () => {
@@ -199,8 +195,8 @@ describe("ReForm: submitting is a side effect", () => {
         submission.form.resetForm(~values=Parent.empty)
       },
     )
-    expect(form().getValues())->toEqual(Parent.empty)
-    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect(form().values)->toEqual(Parent.empty)
+    expect((form().formState, form().isDirty))->toEqual((Pristine, false))
     expect(form().getFieldError(Title))->toEqual(None)
   })
 
@@ -213,7 +209,7 @@ describe("ReForm: submitting is a side effect", () => {
       },
     )
     await act(() => form().submit())
-    expect(form().getStatus().formState)->toEqual(Valid)
+    expect(form().formState)->toEqual(Valid)
   })
 
   test("resetForm cancels, once, and the late answer is ignored", async () => {
@@ -224,7 +220,7 @@ describe("ReForm: submitting is a side effect", () => {
     await act(() => form().resetForm())
     await act(() => form().resetForm())
     await act(() => send(Refused([])))
-    expect((cancelled.contents, form().getStatus().formState))->toEqual((1, Pristine))
+    expect((cancelled.contents, form().formState))->toEqual((1, Pristine))
   })
 
   test("leaving the page cancels, once", async () => {
@@ -250,7 +246,7 @@ describe("ReForm: submitting is a side effect", () => {
     await act(() => form().resetForm())
     await act(() => form().submit())
     await act(() => first.send(Refused([])))
-    expect(form().getStatus().formState)->toEqual(Submitting)
+    expect(form().formState)->toEqual(Submitting)
   })
 })
 
@@ -282,7 +278,8 @@ describe("ReForm: errors that no rule can find", () => {
         sent.contents == 1 ? Error(issues) : Ok()
       },
       ~children=<Parent.NestedItems>
-        {(~index) => index == 1 ? <ChildProbe.Capture probe /> : React.null}
+        // Holds the last item
+        {(~index as _) => <ChildProbe.Capture probe />}
       </Parent.NestedItems>,
     )
     await act(() => form().submit())
@@ -292,23 +289,23 @@ describe("ReForm: errors that no rule can find", () => {
   test("the server refuses a field: shown on it, until it changes", async () => {
     let (form, _, sent) = await mountRefused([Parent.issue(Title, "Already used")])
     expect(form().getFieldError(Title))->toEqual(Some("Already used"))
-    expect(form().getStatus())->toEqual({formState: Errored, isDirty: false})
+    expect((form().formState, form().isDirty))->toEqual((Errored, false))
     await act(() => form().handleChange(Subtitle, "S"))
     expect(form().getFieldError(Title))->toEqual(Some("Already used"))
     await act(() => form().handleChange(Title, "Other"))
     expect(form().getFieldError(Title))->toEqual(None)
     await act(() => form().submit())
-    expect((form().getStatus().formState, sent.contents))->toEqual((Valid, 2))
+    expect((form().formState, sent.contents))->toEqual((Valid, 2))
   })
 
   test("a refused field never blocks sending again: the server decides", async () => {
     let (form, _, sent) = await mountRefused([Parent.issue(Title, "Already used")])
     await act(() => form().submit())
-    expect((form().getStatus().formState, sent.contents))->toEqual((Valid, 2))
+    expect((form().formState, sent.contents))->toEqual((Valid, 2))
     expect(form().getFieldError(Title))->toEqual(None)
   })
 
-  test("the server refuses a field of a list item: the error follows the item", async () => {
+  test("the server refuses a field of an array item: the error follows the item", async () => {
     let (form, item, _) = await mountRefused(
       [Child.issue(Name, "Unknown")]->Rule.under([Name("Items"), Index(1)]),
     )
@@ -324,7 +321,7 @@ describe("ReForm: errors that no rule can find", () => {
       {path: [], message: "Order refused"},
       Parent.issue(Title, "Already used"),
     ])
-    expect(form().getStatus().formState)->toEqual(SubmitFailed(Some("Order refused")))
+    expect(form().formState)->toEqual(SubmitFailed(Some("Order refused")))
     expect(form().getFieldError(Title))->toEqual(Some("Already used"))
   })
 
@@ -350,13 +347,13 @@ describe("ReForm: writes at the root", () => {
         arrayPush(Items, named("b"))
       },
     )
-    let {title, subtitle, items} = form().getValues()
+    let {title, subtitle, items} = form().values
     expect((title, subtitle, items->Array.map(i => i.name)))->toEqual(("T", "S", ["a", "b"]))
   })
 
   test("array operations", async () => {
     let form = await mountParent(~initialState={...valid, items: ["a", "b", "c"]->Array.map(named)})
-    let names = () => form().getValues().items->Array.map(i => i.name)
+    let names = () => form().values.items->Array.map(i => i.name)
     await act(() => form().arrayUpdateByIndex(~field=Items, ~index=1, named("B")))
     expect(names())->toEqual(["a", "B", "c"])
     await act(() => form().arrayRemoveByIndex(Items, 0))
@@ -368,11 +365,11 @@ describe("ReForm: writes at the root", () => {
   test("a change makes the form dirty, resetForm restores it", async () => {
     let form = await mountParent(~initialState=Parent.empty)
     await act(() => form().handleChange(Subtitle, "S"))
-    expect(form().getStatus().isDirty)->toEqual(true)
+    expect(form().isDirty)->toEqual(true)
     await act(() => form().submit())
     await act(() => form().resetForm())
-    expect(form().getValues())->toEqual(Parent.empty)
-    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect(form().values)->toEqual(Parent.empty)
+    expect((form().formState, form().isDirty))->toEqual((Pristine, false))
     expect(form().getFieldError(Title))->toEqual(None)
   })
 
@@ -380,41 +377,41 @@ describe("ReForm: writes at the root", () => {
     let form = await mountParent(~initialState={...valid, items: [named("a")]})
     await act(() => form().handleChange(Title, "Draft"))
     await act(() => form().arrayPush(Items, named("b")))
-    expect(form().getStatus())->toEqual({formState: Dirty, isDirty: true})
+    expect((form().formState, form().isDirty))->toEqual((Dirty, true))
     await act(() => form().arrayRemoveByIndex(Items, 1))
     await act(() => form().handleChange(Title, "Title"))
-    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect((form().formState, form().isDirty))->toEqual((Pristine, false))
   })
 
   test("the form is no longer Errored once everything is fixed", async () => {
     let form = await mountParent(~initialState=Parent.empty)
     await act(() => form().submit())
     await act(() => form().handleChange(Title, "T"))
-    expect(form().getStatus().formState)->toEqual(Dirty)
+    expect(form().formState)->toEqual(Dirty)
   })
 
   test("resetForm with values makes them the saved ones", async () => {
     let form = await mountParent(~initialState=Parent.empty)
     await act(() => form().submit())
     await act(() => form().resetForm(~values=valid))
-    expect((form().getValues(), form().getStatus().isDirty))->toEqual((valid, false))
+    expect((form().values, form().isDirty))->toEqual((valid, false))
     await act(() => form().handleChange(Title, "Draft"))
     await act(() => form().resetForm())
-    expect(form().getValues())->toEqual(valid)
+    expect(form().values)->toEqual(valid)
   })
 
   test("adding to an array makes the form dirty", async () => {
     let form = await mountParent(~initialState=valid)
     await act(() => form().arrayPush(Items, named("a")))
-    expect(form().getStatus().isDirty)->toEqual(true)
+    expect(form().isDirty)->toEqual(true)
   })
 
   test("isDirty stays true after a submit refused by validation", async () => {
     let form = await mountParent(~initialState=Parent.empty)
     await act(() => form().submit())
-    expect(form().getStatus().isDirty)->toEqual(false)
+    expect(form().isDirty)->toEqual(false)
     await act(() => form().handleChange(Subtitle, "S"))
-    expect((form().getStatus().formState, form().getStatus().isDirty))->toEqual((Errored, true))
+    expect((form().formState, form().isDirty))->toEqual((Errored, true))
   })
 
   test("removing one of several identical items removes the right one", async () => {
@@ -451,8 +448,8 @@ describe("ReForm: writes at the root", () => {
     await act(() => form().submit())
     await act(() => form().handleChange(Title, "Draft"))
     await act(() => form().resetForm())
-    expect(form().getValues().title)->toEqual("Saved")
-    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect(form().values.title)->toEqual("Saved")
+    expect((form().formState, form().isDirty))->toEqual((Pristine, false))
   })
 })
 
@@ -512,7 +509,7 @@ describe("ReForm: validation", () => {
     module Root = {
       @react.component
       let make = () => {
-        let form = Child.use(
+        let form = Child.useForm(
           ~initialState={...named("a"), tags: ["", "ok", ""]},
           ~parse=Child.parser(
             (values, {check}) =>
@@ -608,8 +605,8 @@ describe("ReForm: nesting", () => {
   test("a nested change reaches the root", async () => {
     let (parent, child) = await mountWithChild(~initialState=withChild)
     await act(() => child().handleChange(Name, "Oda"))
-    expect(parent().getValues().child)->toEqual(Some(named("Oda")))
-    expect(parent().getStatus().isDirty)->toEqual(true)
+    expect(parent().values.child)->toEqual(Some(named("Oda")))
+    expect(parent().isDirty)->toEqual(true)
   })
 
   test("an invalid child blocks the submit and shows its error", async () => {
@@ -629,7 +626,7 @@ describe("ReForm: nesting", () => {
     expect(sent.contents)->toEqual(1)
   })
 
-  test("an invalid list item blocks the submit", async () => {
+  test("an invalid array item blocks the submit", async () => {
     let sent = ref(0)
     let form = await mountParent(
       ~initialState={...valid, items: [named("a"), Child.empty]},
@@ -642,7 +639,7 @@ describe("ReForm: nesting", () => {
     expect(sent.contents)->toEqual(0)
   })
 
-  test("two list items changed together are both kept", async () => {
+  test("two array items changed together are both kept", async () => {
     let probes = [ChildProbe.make(), ChildProbe.make()]
     let parent = await mountParent(
       ~initialState={...valid, items: [Child.empty, Child.empty]},
@@ -656,7 +653,7 @@ describe("ReForm: nesting", () => {
           (probe, index) => ChildProbe.get(probe).handleChange(Name, index->Int.toString),
         ),
     )
-    expect(parent().getValues().items->Array.map(i => i.name))->toEqual(["0", "1"])
+    expect(parent().values.items->Array.map(i => i.name))->toEqual(["0", "1"])
   })
 
   test("two nested writes in the same event are both kept", async () => {
@@ -668,7 +665,7 @@ describe("ReForm: nesting", () => {
         handleChange(Note, "author")
       },
     )
-    expect(parent().getValues().child)->toEqual(Some({...named("Oda"), note: "author"}))
+    expect(parent().values.child)->toEqual(Some({...named("Oda"), note: "author"}))
   })
 
   test("two nested additions in the same event are both kept", async () => {
@@ -680,7 +677,7 @@ describe("ReForm: nesting", () => {
         arrayPush(Tags, "b")
       },
     )
-    expect(parent().getValues().child->Option.map(c => c.tags))->toEqual(Some(["a", "b"]))
+    expect(parent().values.child->Option.map(c => c.tags))->toEqual(Some(["a", "b"]))
   })
 
   test("a corrected nested error is gone once sent again", async () => {
@@ -732,7 +729,7 @@ describe("ReForm: nesting", () => {
     await act(() => parent().submit())
     expect(ChildProbe.get(probe).getFieldError(Name))->toEqual(Some("name required"))
     await act(() => parent().arrayRemoveByIndex(Items, 0))
-    expect(ChildProbe.get(probe).scope.read())->toEqual(Child.empty)
+    expect(ChildProbe.get(probe).values)->toEqual(Child.empty)
     expect(ChildProbe.get(probe).getFieldError(Name))->toEqual(Some("name required"))
     await act(() => parent().arrayRemoveByIndex(Items, 1))
     expect(parent().validateExcept([]))->toEqual(true)
@@ -767,7 +764,7 @@ describe("ReForm: nesting", () => {
       async () => {
         let (a, b) = await mountTwice()
         await act(() => a().handleChange(Name, "Oda"))
-        expect(b().getValues().name)->toEqual("Oda")
+        expect(b().values.name)->toEqual("Oda")
       },
     )
 
@@ -785,7 +782,7 @@ describe("ReForm: nesting", () => {
     module Local = {
       @react.component
       let make = () => {
-        let name = Child.useFormExn()->Child.useWatch(({name}) => name)
+        let name = Child.useFormExn().values.name
         let (initialName, _) = React.useState(() => name)
         <i> {`${name}/${initialName}`->React.string} </i>
       }
@@ -805,7 +802,7 @@ describe("ReForm: nesting", () => {
 @module("react-dom/server") external renderToString: React.element => string = "renderToString"
 
 describe("ReForm: names and errors of the fields", () => {
-  test("a name is unique, and stays the same when a list changes", async () => {
+  test("a name is unique, and stays the same when an array changes", async () => {
     module Name = {
       @react.component
       let make = () => <i> {Child.useField(Name).name->React.string} </i>
@@ -848,7 +845,7 @@ describe("ReForm: names and errors of the fields", () => {
     module Root = {
       @react.component
       let make = () => {
-        let form = Child.use(
+        let form = Child.useForm(
           ~initialState={...named("a"), tags: ["x", "y", "y"]},
           ~parse=Child.parse,
           ~onSubmit=Child.promise(async _ => Ok()),
@@ -889,9 +886,7 @@ describe("ReForm: names and errors of the fields", () => {
     expect(summary())->toEqual(["Title: title required", "Items.1.Name: name required"])
     await act(() => ParentProbe.get(probe).handleChange(Title, "T"))
     expect(summary())->toEqual(["Items.1.Name: name required"])
-    expect(ParentProbe.get(probe).getErrors()->Array.map(({name}) => name))->toEqual([
-      "Items.1.Name",
-    ])
+    expect(ParentProbe.get(probe).errors->Array.map(({name}) => name))->toEqual(["Items.1.Name"])
   })
 })
 
@@ -912,54 +907,160 @@ describe("ReForm: rendering", () => {
     expect(html)->toEqual("Title")
   })
 
-  test("a change only renders its own field", async () => {
+  // Which `count(name)` were called by `callback`
+  let makeCounter = () => {
     let renders = dict{}
     let count = name => renders->Dict.set(name, renders->Dict.get(name)->Option.getOr(0) + 1)
-    module Watcher = {
-      @react.component
-      let make = () => {
-        let length = Parent.useFormExn()->Parent.useWatch(({items}) => items->Array.length)
-        count("count")
-        length->React.int
-      }
-    }
-    let form = await mountParent(
-      ~initialState={...valid, child: Some(Child.empty), items: [Child.empty]},
-      ~children=<>
-        <Watcher />
-        <Parent.Field
-          field=Title
-          render={({value}) => {
-            count("title")
-            value->React.string
-          }}
-        />
-        <Parent.Field
-          field=Subtitle
-          render={({value}) => {
-            count("subtitle")
-            value->React.string
-          }}
-        />
-        <Parent.NestedChild>
-          <Child.Field
-            field=Name
-            render={({value}) => {
-              count("child")
-              value->React.string
-            }}
-          />
-        </Parent.NestedChild>
-      </>,
-    )
     let drawnBy = async callback => {
       renders->Dict.keysToArray->Array.forEach(name => renders->Dict.delete(name))
       await act(callback)
-      renders->Dict.keysToArray
+      renders->Dict.toArray
     }
-    expect(await drawnBy(() => form().handleChange(Title, "T")))->toEqual(["title"])
-    expect(await drawnBy(() => form().handleChange(Child, Some(named("Oda")))))->toEqual(["child"])
-    expect(await drawnBy(() => form().arrayPush(Items, Child.empty)))->toEqual(["count"])
+    (count, drawnBy)
+  }
+
+  test("a change only renders its own field", async () => {
+    let (count, drawnBy) = makeCounter()
+    let show = name =>
+      ({value}: ReForm.fieldInterface<string>) => {
+        count(name)
+        value->React.string
+      }
+    module Status = {
+      @react.component
+      let make = () => {
+        let {isDirty} = ReForm.useStatus()
+        let errors = ReForm.useErrors()
+        count("status")
+        <b> {`${isDirty ? "dirty" : ""} ${errors->Array.length->Int.toString}`->React.string} </b>
+      }
+    }
+    let form = await mountParent(
+      ~initialState={
+        ...valid,
+        child: Some(Child.empty),
+        items: ["a", "b", "c"]->Array.map(named),
+      },
+      ~children=<>
+        <Status />
+        <Parent.Field field=Title render={show("title")} />
+        <Parent.Field field=Subtitle render={show("subtitle")} />
+        <Parent.NestedChild>
+          <Child.Field field=Name render={show("child")} />
+        </Parent.NestedChild>
+        <Parent.NestedItems>
+          {(~index) => {
+            count(`item ${index->Int.toString}`)
+            <Child.Field field=Name render={show(`name ${index->Int.toString}`)} />
+          }}
+        </Parent.NestedItems>
+      </>,
+    )
+    let items = () => form().values.items
+    expect(await drawnBy(() => form().handleChange(Title, "T")))->toEqual([
+      ("status", 1),
+      ("title", 1),
+    ])
+    expect(await drawnBy(() => form().handleChange(Title, "Ti")))->toEqual([("title", 1)])
+    expect(await drawnBy(() => form().handleChange(Child, Some(named("Oda")))))->toEqual([
+      ("child", 1),
+    ])
+    expect(
+      await drawnBy(() => form().arrayUpdateByIndex(~field=Items, ~index=1, named("B"))),
+    )->toEqual([("name 1", 1)])
+    expect(await drawnBy(() => form().arrayPush(Items, named("d"))))->toEqual([
+      ("item 3", 1),
+      ("name 3", 1),
+    ])
+    expect(items()->Array.map(({name}) => name))->toEqual(["a", "B", "c", "d"])
+  })
+
+  test("the component that calls useForm reads the values", async () => {
+    module Page = {
+      @react.component
+      let make = () => {
+        let form = Child.useForm(
+          ~initialState=named("a"),
+          ~parse=Child.parse,
+          ~onSubmit=Child.promise(async _ => Ok()),
+        )
+        <Child.Provider value=form>
+          <button onClick={_ => form.handleChange(Name, form.values.name ++ "!")}>
+            {`${form.values.name} ${form.isDirty ? "dirty" : "saved"}`->React.string}
+          </button>
+        </Child.Provider>
+      }
+    }
+    let container = await mount(<Page />)
+    let button = container->Dom.get("button")
+    expect(button->Dom.textContent)->toEqual("a saved")
+    await act(() => button->Dom.click)
+    await act(() => button->Dom.click)
+    expect(button->Dom.textContent)->toEqual("a!! dirty")
+  })
+
+  test("an input wrapped in memo only renders for its own field", async () => {
+    let (count, drawnBy) = makeCounter()
+    module Input = {
+      @react.component
+      let make = (~field: ReForm.fieldInterface<string>, ~label) => {
+        count(label)
+        <input
+          value={field.value}
+          onChange={event => ReForm.Helpers.handleChange(field.handleChange, event)}
+        />
+      }
+
+      let make = React.memo(make)
+    }
+    // Renders at every keystroke, and writes `render` in place
+    module Page = {
+      @react.component
+      let make = () => {
+        let form = Child.useForm(
+          ~initialState={...named("a"), tags: ["x", "y"]},
+          ~parse=Child.parse,
+          ~onSubmit=Child.promise(async _ => Ok()),
+        )
+        <Child.Provider value=form>
+          <Child.Field field=Name render={field => <Input field label="name" />} />
+          <Child.Field field=Note render={field => <Input field label="note" />} />
+          <Child.Field field=TagsAtExn(0) render={field => <Input field label="tag" />} />
+        </Child.Provider>
+      }
+    }
+    let container = await mount(<Page />)
+    let type_ = (index, value) =>
+      drawnBy(() => container->Dom.all("input")->Array.getUnsafe(index)->Dom.setValue(value))
+    expect(await type_(0, "b"))->toEqual([("name", 1)])
+    expect(await type_(1, "n"))->toEqual([("note", 1)])
+    expect(await type_(2, "z"))->toEqual([("tag", 1)])
+    expect(container->Dom.all("input")->Array.map(Dom.value))->toEqual(["b", "n", "z"])
+  })
+
+  test("works in StrictMode", async () => {
+    let (sent, cancelled) = (ref(0), ref(0))
+    let probe = ParentProbe.make()
+    let _ = await mount(
+      <React.StrictMode>
+        <Parent.Root
+          initialState=valid
+          sideEffect={_ => {
+            sent := sent.contents + 1
+            Some(() => cancelled := cancelled.contents + 1)
+          }}
+        >
+          <ParentProbe.Capture probe />
+        </Parent.Root>
+      </React.StrictMode>,
+    )
+    let form = () => ParentProbe.get(probe)
+    await act(() => form().arrayPush(Items, named("a")))
+    expect(form().values.items->Array.length)->toEqual(1)
+    await act(() => form().submit())
+    expect((sent.contents, cancelled.contents, isSubmitting(form())))->toEqual((1, 0, true))
+    await cleanup()
+    expect((sent.contents, cancelled.contents))->toEqual((1, 1))
   })
 
   test("a removed nested form goes away without an error", async () => {

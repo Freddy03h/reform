@@ -7,10 +7,10 @@ description: "Everything ReForm exports."
 
 Creates a form for a type of values. `Lenses` is the module written by `%lenses`.
 
-### `use`
+### `useForm`
 
 ```rescript nocheck
-let use: (
+let useForm: (
   ~initialState: state,
   ~parse: Rule.t<state, 'output>,
   ~onSubmit: submission<'output> => option<unit => unit>,
@@ -19,8 +19,8 @@ let use: (
 ) => api
 ```
 
-Creates the state of the form. The component does not render again when it changes. The functions may
-change on every render: the latest ones are used. `initialState` is only read once.
+Creates the state of the form, in the component that calls it. The functions may change on every
+render: the latest ones are used. `initialState` is only read once.
 
 ### `submission`
 
@@ -42,14 +42,15 @@ type answer = Saved | Refused(array<Rule.issue>) | Failed(string)
 
 ### `api`
 
-What `use` and `useFormExn` return. It never changes, so it is safe in the dependencies of an effect.
-In a nested form, it reads and writes the nested values.
+What `useForm` and `useFormExn` return. In a nested form, it reads and writes the nested values.
+It changes with the values: in the dependencies of an effect, put what you read instead of the whole
+`form`.
 
 | | |
 | --- | --- |
-| `getValues()` | the current values |
-| `getStatus()` | `{formState, isDirty}` of the whole form |
-| `getErrors()` | visible errors of the whole form, `{name, message}` |
+| `values` | the values |
+| `formState`, `isDirty` | [status](./guides/sending.md#status) of the whole form |
+| `errors` | visible errors of the whole form, `{name, message}` |
 | `getFieldError(field)` | visible error of a field |
 | `handleChange(field, value)` | changes a value |
 | `arrayPush(field, item)` | adds an item at the end |
@@ -73,8 +74,7 @@ To reorder an array, give the new array to `handleChange`: the items keep their 
 | --- | --- |
 | `Provider` | gives the form to the components inside it |
 | `Field` | `<Field field render />`, a component around `useField` |
-| `useField(field)` | value, error and functions of a field |
-| `useWatch(form, select)` | a part of the values, renders again when it changes |
+| `useField(field)` | value, error and functions of a field, the same record until one changes |
 | `useFormExn()` | the `api` of the closest form of this type |
 | `useItemKeys(field)` | React keys for an array of plain values |
 

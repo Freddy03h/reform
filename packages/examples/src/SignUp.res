@@ -29,7 +29,7 @@ module Form = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={email: "", password: "", confirmation: "", terms: false},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async ({email, password}: Form.state) => {

@@ -60,7 +60,8 @@ let make = () => <>
 ```
 
 They read the closest `AddressForm` above them, so they need no prop. They work in an order, and as
-well in a page where the address is the whole form, created with `AddressForm.use`.
+well in a page where the address is the whole form, created with
+`AddressForm.useForm`.
 
 ## The outer form
 
@@ -99,7 +100,7 @@ top level of a file, they are also created only once.
 ```rescript title="Checkout.res"
 @react.component
 let make = () => {
-  let form = CheckoutForm.use(
+  let form = CheckoutForm.useForm(
     ~initialState={shipping: AddressForm.empty, billing: None},
     ~parse=CheckoutForm.parse,
     ~onSubmit=CheckoutForm.promise(async order => {

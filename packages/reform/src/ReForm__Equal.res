@@ -1,4 +1,4 @@
-// Subscribes a component to a part of the form: it only renders again when what it reads changes
+// Compares values by their content
 
 @val @scope("Object") external is: ('a, 'a) => bool = "is"
 external entries: 'a => dict<unknown> = "%identity"
@@ -21,21 +21,5 @@ let rec isEqual: 'a. ('a, 'a) => bool = (a, b) =>
       keys->Array.every(key => b->Dict.has(key) && isEqual(a->Dict.get(key), b->Dict.get(key)))
   })
 
-// `read` may build a new tuple on every call: return the old one as long as its content is the same
-let use = (~subscribe, read: unit => 'a): 'a => {
-  let last: React.ref<option<'a>> = React.useRef(None)
-  let getSnapshot = () => {
-    let next = read()
-    switch last.current {
-    | Some(previous) if isEqual(previous, next) => previous
-    | Some(_) | None =>
-      last.current = Some(next)
-      next
-    }
-  }
-  React.useSyncExternalStoreWithServerSnapshot(
-    ~subscribe,
-    ~getSnapshot,
-    ~getServerSnapshot=getSnapshot,
-  )
-}
+// The same content gives back the previous object
+let keep = (next, ~previous) => isEqual(next, previous) ? previous : next

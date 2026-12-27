@@ -12,22 +12,20 @@ it. Expect to touch every form, with the compiler pointing at each place.
 | `email(Email)`, `nonEmpty(Name)` | `On(Email, Rule.email)`, `On(Name, Rule.nonEmpty)` |
 | `string(~min, …)`, `regExp(~matches, …)`, `true_`, `custom`… | `On(Name, Rule.ensure(predicate, "…"))` |
 | `~error="…"`, `~i18n` | `rule->Rule.withError("…")` |
-| `use(~schema, …)` | `use(~parse, …)` |
+| `use(~schema, …)` | `useForm(~parse, …)`, a name that React Compiler and linters know as a hook |
 | errors on change by default | on submit by default, see [Showing errors](./errors.md) |
 | `onSubmit=({state, send, raiseSubmitFailed}) => …` | `onSubmit=({output, form, send}) => …`, still a side effect |
 | `raiseSubmitFailed(Some("…"))` | `send(Failed("…"))` |
-| `form.values`, `form.formState`, `form.isSubmitting` | `useWatch`, `useStatus` |
+| `form.values`, `form.formState` | the same |
+| `form.isSubmitting` | `form.formState == Submitting` |
 | `form.setFieldValue`, `form.setValues` | `form.handleChange`, `form.resetForm(~values)` |
-| `form.handleChangeWithCallback(field, fn)` | `form.handleChange(field, fn(form.getValues().field))` |
+| `form.handleChangeWithCallback(field, fn)` | `form.handleChange(field, fn(form.values.field))` |
 | `form.getNestedFieldError(field, index)` | [a nested form](./nested.md), or `ItemsAtExn(index)` |
 | `Field` with `renderOnMissingContext` | `Field`, which says when the `Provider` is missing |
 | `useFormContext()`, `useField()` return an `option` | `useFormExn()`, `useField()` return the value |
 
-The two changes that need some thought:
-
-- **Submitting.** `onSubmit` is still a side effect that may return a cancel function, and this
-  function is now called when the form leaves the page. It must end with `send(Saved)`,
-  `send(Refused(…))` or `send(Failed(…))`: the form stays `Submitting` until then. See
-  [Sending the form](./sending.md).
-- **Reading values.** The component that calls `use` no longer renders at every keystroke. Move what
-  displays a value into a component of its own. See [Reading values](./rendering.md).
+The change that needs some thought is submitting. `onSubmit` is still a side effect of
+[ReScript React Update](https://github.com/bloodyowl/rescript-react-update) that may return a cancel
+function. It is now called when the form is reset as well, and no longer once the answer came. The
+side effect must end with `send(Saved)`, `send(Refused(…))` or `send(Failed(…))`: the form stays
+`Submitting` until then. See [Sending the form](./sending.md).

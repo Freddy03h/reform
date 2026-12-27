@@ -61,7 +61,7 @@ module Picture = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={title: "", file: None},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async ((title, file)) => {

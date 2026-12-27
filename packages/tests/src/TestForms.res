@@ -48,7 +48,7 @@ module Parent = {
       ~validationStrategy=ReForm.OnDemand,
       ~children,
     ) => {
-      let form = use(
+      let form = useForm(
         ~initialState,
         ~parse,
         ~onSubmit=sideEffect->Option.getOr(promise(onSubmit)),

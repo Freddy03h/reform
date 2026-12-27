@@ -19,16 +19,37 @@ module Input = {
   }
 }
 
+// `memo` keeps the table out of the renders of the page: only the field that changed renders.
+// React Compiler does it for you.
+module Table = {
+  @react.component
+  let make = () =>
+    <div className="scroll">
+      <table>
+        <tbody>
+          <StockForm.Rows>
+            {(~index as _) =>
+              <tr>
+                <StockRowForm.Field field=Name render={field => <Input field label="Name" />} />
+                <StockRowForm.Field
+                  field=Quantity render={field => <Input field label="Quantity" />}
+                />
+              </tr>}
+          </StockForm.Rows>
+        </tbody>
+      </table>
+    </div>
+
+  let make = React.memo(make)
+}
+
 module Total = {
   @react.component
   let make = () => {
-    let form = StockForm.useFormExn()
-
+    let {rows} = StockForm.useFormExn().values
     let total =
-      form->StockForm.useWatch(({rows}) =>
-        rows->Array.reduce(0, (total, {quantity}) =>
-          total + StockForm.Rule.int(quantity)->Result.getOr(0)
-        )
+      rows->Array.reduce(0, (total, {quantity}) =>
+        total + StockForm.Rule.int(quantity)->Result.getOr(0)
       )
 
     <output> {`${total->Int.toString} books in stock`->React.string} </output>
@@ -42,7 +63,7 @@ let books = Array.fromInitializer(~length=200, (index): StockRowForm.state => {
 
 @react.component
 let make = () => {
-  let form = StockForm.use(
+  let form = StockForm.useForm(
     ~initialState={rows: books},
     ~parse=StockForm.parse,
     ~onSubmit=StockForm.promise(async values => {
@@ -54,21 +75,7 @@ let make = () => {
 
   <StockForm.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <div className="scroll">
-        <table>
-          <tbody>
-            <StockForm.Rows>
-              {(~index as _) =>
-                <tr>
-                  <StockRowForm.Field field=Name render={field => <Input field label="Name" />} />
-                  <StockRowForm.Field
-                    field=Quantity render={field => <Input field label="Quantity" />}
-                  />
-                </tr>}
-            </StockForm.Rows>
-          </tbody>
-        </table>
-      </div>
+      <Table />
 
       <Total />
 

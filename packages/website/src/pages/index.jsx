@@ -18,8 +18,8 @@ const points = [
     "Write an address once. Use it alone, as an option, in a variant or in an array, as deep as you need.",
   ],
   [
-    "Renders what changed",
-    "A keystroke renders one input, in a form of three fields as in a table of four hundred.",
+    "Plain React state",
+    "Read the values in your component. Fields are memoized, so React Compiler or one memo keeps four hundred inputs fast.",
   ],
 ];
 

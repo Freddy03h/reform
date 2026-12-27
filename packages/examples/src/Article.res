@@ -27,7 +27,7 @@ module Form = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={title: "", body: "", intent: Publish},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

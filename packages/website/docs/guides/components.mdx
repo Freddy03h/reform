@@ -57,6 +57,9 @@ An input that needs hooks must be a component. Give it the field as a prop:
 <Form.Field field=Password render={field => <PasswordInput field label="Password" />} />
 ```
 
+A component can also be [memoized](./rendering.md#rendering-less): `field` stays the same object until
+this field changes.
+
 `handleChange` takes a value, not an event, so a date picker, a slider or a native input of React
 Native work the same way. See [Custom inputs](../use-cases/recipe.mdx) and
 [React Native](../use-cases/native.mdx).

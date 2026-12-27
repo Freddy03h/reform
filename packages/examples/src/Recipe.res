@@ -95,7 +95,7 @@ module Tags = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={name: "", rating: 0, tags: ["dessert"]},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

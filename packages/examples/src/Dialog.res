@@ -40,7 +40,7 @@ module Status = {
 module Invitation = {
   @react.component
   let make = () => {
-    let form = Form.use(~initialState={email: ""}, ~parse=Form.parse, ~onSubmit)
+    let form = Form.useForm(~initialState={email: ""}, ~parse=Form.parse, ~onSubmit)
 
     <Form.Provider value=form>
       <form onSubmit=form.onSubmit noValidate=true>

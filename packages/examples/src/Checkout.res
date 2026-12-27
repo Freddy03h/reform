@@ -16,7 +16,7 @@ module SameAddress = {
 
 @react.component
 let make = () => {
-  let form = CheckoutForm.use(
+  let form = CheckoutForm.useForm(
     ~initialState={shipping: AddressForm.empty, billing: None},
     ~parse=CheckoutForm.parse,
     ~onSubmit=CheckoutForm.promise(async values => {

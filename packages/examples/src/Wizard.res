@@ -104,8 +104,7 @@ module Plan = {
 module Summary = {
   @react.component
   let make = () => {
-    let form = Form.useFormExn()
-    let {name, email, plan, seats} = form->Form.useWatch(values => values)
+    let {name, email, plan, seats} = Form.useFormExn().values
 
     <p> {`${name} (${email}) takes ${seats} seats of the ${plan} plan.`->React.string} </p>
   }
@@ -115,7 +114,7 @@ module Summary = {
 let make = () => {
   let (step, setStep) = React.useState(() => You)
 
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={name: "", email: "", plan: "", seats: "1"},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async values => {

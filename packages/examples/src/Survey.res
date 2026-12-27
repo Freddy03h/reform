@@ -1,6 +1,6 @@
 @react.component
 let make = () => {
-  let form = SurveyForm.use(
+  let form = SurveyForm.useForm(
     ~initialState={questions: [QuestionForm.empty]},
     ~parse=SurveyForm.parse,
     ~onSubmit=SurveyForm.promise(async values => {

@@ -18,7 +18,7 @@ module Form = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = Form.useForm(
     ~initialState={email: "", password: ""},
     ~parse=Form.parse,
     // Only runs when every rule accepts the values

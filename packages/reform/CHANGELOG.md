@@ -10,16 +10,16 @@ First version of the fork, as `@freddy03h/reform`. See the
 
 ### Breaking changes
 
-- Requires ReScript 12, React 19.2 and `@rescript/react` 0.15.
+- Requires ReScript 12, React 19.2.3 and `@rescript/react` 0.15.
 - ReSchema is gone: `rules` lists the checks of a form, `parser` also converts its values.
 - `onSubmit` is still a side effect, and must end with `send(Saved)`, `send(Refused(…))` or
   `send(Failed(…))`. The form is `Submitting` until then.
-- Values and status are read with `useWatch` and `useStatus`. The component that calls `use` no
-  longer renders on every change.
+- `use` is now `useForm`, a name that React Compiler knows as a hook.
 - Errors are shown from the first submit by default.
 
 ### Added
 
+- Memoized fields: with React Compiler or `React.memo`, a keystroke renders one field.
 - Nested forms: `nestedField`, `nestedOptionField`, `nestedCaseField` and `nestedArrayField`.
 - Errors of the server on their field, and `addErrors` for a check made while typing.
 - The cancel function of `onSubmit` runs when the form is reset or leaves the page.

@@ -4,7 +4,7 @@ module Line = {
     let form = InvoiceForm.useFormExn()
 
     let moveUp = () => {
-      let lines = form.getValues().lines
+      let lines = form.values.lines
       let line = lines->Array.getUnsafe(index)
       let others = lines->Array.filterWithIndex((_, i) => i != index)
       form.handleChange(Lines, others->Array.toSpliced(~start=index - 1, ~remove=0, ~insert=[line]))
@@ -81,16 +81,11 @@ module Line = {
   }
 }
 
-// Only renders when the total changes, not on every keystroke
 module Total = {
   @react.component
   let make = () => {
-    let form = InvoiceForm.useFormExn()
-
-    let total =
-      form->InvoiceForm.useWatch(({lines}) =>
-        lines->Array.reduce(0., (total, line) => total +. LineForm.amount(line))
-      )
+    let {lines} = InvoiceForm.useFormExn().values
+    let total = lines->Array.reduce(0., (total, line) => total +. LineForm.amount(line))
 
     <output> {`Total: ${total->Float.toFixed(~digits=2)}`->React.string} </output>
   }
@@ -98,7 +93,7 @@ module Total = {
 
 @react.component
 let make = () => {
-  let form = InvoiceForm.use(
+  let form = InvoiceForm.useForm(
     ~initialState={
       customer: "",
       lines: [{label: "Notebook", quantity: "2", price: "4.50"}, LineForm.empty],
