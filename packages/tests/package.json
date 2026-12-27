@@ -4,10 +4,13 @@
   "dependencies": {
     "@freddy03h/reform": "*",
     "@rescript/react": "^0.15.0",
+    "examples": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "examples": "*",
-    "short-examples": "*"
+    "short-examples": "*",
+    "sury": "^11.1.0",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@freddy03h/lenses-ppx": "^7.1.0"

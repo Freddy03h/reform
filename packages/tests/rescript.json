@@ -22,7 +22,8 @@
     "@rescript/react",
     "@freddy03h/reform",
     "examples",
-    "short-examples"
+    "short-examples",
+    "sury"
   ],
   "warnings": {
     "number": "-26-27"

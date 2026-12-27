@@ -9,6 +9,7 @@ it. Expect to touch every form, with the compiler pointing at each place.
 | `@rescriptbr/reform` 12 | `@freddy03h/reform` 13 |
 | --- | --- |
 | `@rescriptbr/reschema`, `Validation.schema([…])` | `rules(_ => […])`, or `parser` to convert |
+| schemas shared with the rest of the application | [`ReForm.StandardSchema`](./schemas.md), with the library you like |
 | `email(Email)`, `nonEmpty(Name)` | `On(Email, Rule.email)`, `On(Name, Rule.nonEmpty)` |
 | `string(~min, …)`, `regExp(~matches, …)`, `true_`, `custom`… | `On(Name, Rule.ensure(predicate, "…"))` |
 | `~error="…"`, `~i18n` | `rule->Rule.withError("…")` |

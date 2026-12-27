@@ -1,6 +1,7 @@
 module Equal = ReForm__Equal
 module Helpers = ReForm__Helpers
 module Rule = ReForm__Rule
+module StandardSchema = ReForm__StandardSchema
 module Store = ReForm__Store
 
 module type Config = {

@@ -555,6 +555,26 @@ versions->Array.forEach(version =>
         expect(sent())->toEqual(Some(json({"name": "Cake", "rating": 4, "tags": ["easy"]})))
       },
     )
+
+    test(
+      "Booking: a schema instead of the rules",
+      async () => {
+        let page = await start("Booking")
+        await page->fill("Guests", "two")
+        await page->press("Book")
+        expect(page->errors)->toEqual(["Required", "Not a valid email", "Must be a whole number"])
+        await page->fill("Guests", "9")
+        expect(page->errors)->toEqual(["Required", "Not a valid email", "Eight at most"])
+        await page->fill("Name", "Ada")
+        await page->fill("Email", "ada@example.com")
+        await page->fill("Guests", "3")
+        expect(page->errors)->toEqual([])
+        await page->press("Book")
+        expect(sent())->toEqual(
+          Some(json({"name": "Ada", "email": "ada@example.com", "guests": 3})),
+        )
+      },
+    )
   })
 )
 

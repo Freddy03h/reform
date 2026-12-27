@@ -15,6 +15,7 @@ export default {
       items: [
         "how-it-works",
         "rules",
+        "schemas",
         "errors",
         "sending",
         "nested",
@@ -34,7 +35,7 @@ export default {
         useCases("Values that depend on each other", ["location", "payment", "article"]),
         useCases("Nested forms and arrays", ["checkout", "invoice", "team", "survey"]),
         useCases("With a server or a browser", ["username", "dialog", "draft", "filters", "upload"]),
-        useCases("Demanding forms", ["wizard", "stock", "accessible", "recipe"]),
+        useCases("Demanding forms", ["wizard", "stock", "accessible", "recipe", "booking"]),
         useCases("Beyond the web", ["native"]),
       ],
     },

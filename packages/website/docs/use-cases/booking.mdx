@@ -1,0 +1,29 @@
+---
+title: Use a schema
+description: "Sury instead of the rules."
+---
+
+import * as Form from "examples/src/Booking.res.mjs";
+import booking from "examples/src/Booking.res?source";
+import * as ShortForm from "short-examples/src/Booking.res.mjs";
+import shortBooking from "short-examples/src/Booking.res?source";
+import fields from "short-examples/src/Fields.res?source";
+import Example from "@site/src/components/Example";
+
+The application already has schemas for its server. The form uses the same ones, and only adds that an
+input gives a string.
+
+You do not need a schema library to use ReForm. [Schema libraries](../guides/schemas.md) tells what
+changes with one, and how to use Zod or Valibot.
+
+<Example
+  of={Form}
+  files={{ "Booking.res": booking }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Booking.res": shortBooking,
+      "Fields.res": fields,
+    },
+  }}
+/>

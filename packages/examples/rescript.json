@@ -21,7 +21,8 @@
   "dependencies": [
     "@rescript/react",
     "@freddy03h/reform",
-    "rescript-react-native"
+    "rescript-react-native",
+    "sury"
   ],
   "warnings": {
     "number": "-26-27"

@@ -22,7 +22,8 @@
     "@rescript/react",
     "@freddy03h/reform",
     "rescript-react-native",
-    "examples"
+    "examples",
+    "sury"
   ],
   "warnings": {
     "number": "-26-27"

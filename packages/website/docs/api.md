@@ -106,6 +106,7 @@ Each function returns a component. Call them once, at the top level of a module.
 | `useStatus()` | `{formState, isDirty}`, in any form |
 | `useErrors()` | visible errors, in any form |
 | `Rule` | [the rules](./guides/rules.md#rules-that-come-with-reform), also available as `Form.Rule` |
+| `StandardSchema.rule(schema)` | a rule from a schema of [Zod, Valibot or Sury](./guides/schemas.md) |
 | `Helpers.handleChange(fn, event)` | gives the text of an input event to `fn` |
 | `fieldInterface<'value>` | what a [field gives to an input](./guides/components.mdx) |
 

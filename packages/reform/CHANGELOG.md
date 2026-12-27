@@ -26,6 +26,7 @@ First version of the fork, as `@freddy03h/reform`. See the
 - `Form.promise`, for an `onSubmit` with async/await.
 - `rules` inside `parser`, to convert some fields and send the others as they were typed.
 - `resetForm(~values)`.
+- `ReForm.StandardSchema`, to use a schema of Zod, Valibot, Sury or any library that follows Standard Schema.
 - `useErrors`, and a stable `name` for each field.
 - `useItemKeys` for arrays of plain values.
 - `validateExcept` for forms in steps.

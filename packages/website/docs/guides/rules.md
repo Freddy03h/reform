@@ -137,7 +137,7 @@ And to combine them:
 | `array(rule)` | applies `rule` to every item |
 
 There is no rule for lengths, dates or phone numbers: `ensure` with your own message is one line.
-With a schema library, wrap it in a function that returns a `result`.
+A schema of Zod, Valibot or Sury can be a rule too: see [Schema libraries](./schemas.md).
 
 ## Translated messages
 

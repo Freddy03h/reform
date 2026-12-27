@@ -62,6 +62,7 @@ The server is a function that waits a little, then shows what it received.
 | [A large table](./stock.mdx) | 400 inputs, with one `React.memo`. |
 | [Accessible errors](./accessible.mdx) | Focus the first error, list the others. |
 | [Custom inputs](./recipe.mdx) | Stars and tags. |
+| [Use a schema](./booking.mdx) | Sury instead of the rules. |
 
 ## Beyond the web
 
