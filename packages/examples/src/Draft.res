@@ -53,6 +53,8 @@ module Autosave = {
         if form.isDirty {
           Browser.Storage.set(key, note)
           setKept(_ => true)
+        } else {
+          Browser.Storage.remove(key)
         }
       , 500)
 

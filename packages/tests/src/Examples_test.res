@@ -355,6 +355,16 @@ describe("Examples", () => {
     expect(Examples.Browser.Storage.get(Examples.Draft.key))->toEqual(None)
   })
 
+  test("Draft: an emptied note is not found again", async () => {
+    let page = await start(<Examples.Draft />)
+    await page->fill("Note", "Hello")
+    await sleep(530)
+    await page->fill("Note", "")
+    await sleep(530)
+    expect(Examples.Browser.Storage.get(Examples.Draft.key))->toEqual(None)
+    expect(page->texts("[role=status]"))->toEqual([])
+  })
+
   test("Profile: unsaved changes, cancel, and what the server returns", async () => {
     let page = await start(<Examples.Profile />)
     let status = () => page->texts("[role=status]")
@@ -417,6 +427,10 @@ describe("Examples", () => {
     await cleanup()
     let page = await start(<Examples.Filters />)
     expect((page->value("Title"), page->texts("li")))->toEqual(("a", ["Akira"]))
+    // Back to what the address said at first
+    await page->fill("Title", "ab")
+    await page->fill("Title", "a")
+    expect(Examples.Browser.search)->toEqual("?query=a&stock=1")
     await page->fill("Title", "")
     await page->check("In stock")
     expect(Examples.Browser.search)->toEqual("")

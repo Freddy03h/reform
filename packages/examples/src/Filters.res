@@ -56,18 +56,21 @@ module Results = {
   let make = () => {
     let form = Form.useFormExn()
     let filters = form.values
+    let (isReady, setReady) = React.useState(() => false)
 
     React.useEffect0(() => {
       form.resetForm(~values=read())
+      setReady(_ => true)
       None
     })
 
-    React.useEffect1(() => {
-      if form.isDirty {
+    // Not before the address was read: it would be emptied
+    React.useEffect2(() => {
+      if isReady {
         write(filters)
       }
       None
-    }, [filters])
+    }, (filters, isReady))
 
     let found = books->Array.filter(((title, isInStock)) => {
       let matches = title->String.toLowerCase->String.includes(filters.query->String.toLowerCase)
