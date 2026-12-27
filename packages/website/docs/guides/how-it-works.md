@@ -16,7 +16,8 @@ from it. That function must only compute. So a request to a server has to live s
 in an effect that watches the state to guess what to do.
 
 With ReScript React Update, the reducer answers with the next state **and** the work to start, called a
-**side effect**:
+**side effect**. Here is one that loads a quote. The state and the actions are
+[variants](../reading-the-examples.md#one-of-several-cases), and `Loaded` carries the text:
 
 ```rescript
 type state = Idle | Loading | Loaded(string)
@@ -45,7 +46,8 @@ Three things to notice:
 
 - The reducer does not run the work, it returns it. The library starts it after the render.
 - The work never touches the state. When it has something to say, it `send`s another action.
-- It may return a function that cancels it, or `None`.
+- It may return a function that cancels it, as `useEffect` returns its cleanup, or `None`. This function goes
+  in a [`Some`](../reading-the-examples.md#a-value-that-may-be-missing).
 
 Reading the reducer is then enough to know everything that can happen, in which order.
 

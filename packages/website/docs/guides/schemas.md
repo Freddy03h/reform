@@ -49,8 +49,9 @@ gives, not what it takes.
 
 ## With Zod or Valibot
 
-A schema written in JavaScript or TypeScript is an `external`. You tell its types, and the compiler
-trusts you:
+A schema written in JavaScript or TypeScript is an
+[`external`](https://rescript-lang.org/docs/manual/external/). You tell its types, and the compiler trusts
+you:
 
 ```rescript
 @module("./schemas") external schema: ReForm.StandardSchema.t<Product.state, product> = "product"

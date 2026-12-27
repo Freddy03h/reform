@@ -29,7 +29,8 @@ checkbox looks empty during the submit, while the form still has its value.
 ## Send to a Server Function
 
 A Server Function is called like any function that returns a promise, so `Form.promise` takes it. The
-server must not trust the browser: it runs the same `parse` again. That takes three files.
+server must not trust the browser: it runs the same `parse` again. That takes three files. `@@directive`
+writes `'use server'` or `'use client'` at the top of the JavaScript file.
 
 **The form** belongs to both sides, so it has no directive:
 

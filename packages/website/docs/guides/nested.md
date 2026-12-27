@@ -17,7 +17,8 @@ module Address = {
 ```
 
 The outer one uses `Address.parse` as a rule, since it is one, and creates the component that opens
-the inner form:
+the inner form. Here an order has one shipping address, a billing address that
+[may be missing](../reading-the-examples.md#a-value-that-may-be-missing), and any number of others:
 
 ```rescript
 module Order = {
@@ -49,7 +50,8 @@ module Order = {
 }
 ```
 
-Inside `<Order.Shipping>`, `Address.Field` reads and writes the shipping address:
+Each `module` with a `make` is a React component. Inside `<Order.Shipping>`, `Address.Field` reads and writes
+the shipping address:
 
 ```rescript
 module AddressFields = {
@@ -85,7 +87,8 @@ module OrderFields = {
 ```
 
 There is one form, one status and one submit, held by the root. `nestedOptionField` renders nothing
-when the value is `None`.
+when the value is `None`. The children of `nestedArrayField` are a function that receives the `index` of the
+item, ignored here with `as _`.
 
 Create these components once, at the top level of a module. Created while rendering, they would be
 new components every time, and their inputs would lose the focus.
@@ -107,10 +110,12 @@ order.arrayRemoveByIndex(Others, index)
 Errors, focus and local state follow each item when others are added, moved or removed. ReForm keeps
 the React keys for you.
 
-For an array of plain values there is no inner form. Use `ItemsAtExn(index)` as a field, with keys from
-`useItemKeys`: see [Invite a team](../use-cases/team.mdx).
+For an array of plain values, such as strings, there is no inner form. The field `emails` has `EmailsAtExn(index)`
+for one of its items, and `useItemKeys` gives the React keys: see [Invite a team](../use-cases/team.mdx).
 
 ## Variants
 
-`nestedCaseField` opens the form held by one constructor of a variant. Tell it how to read the value
-and how to put it back: see [Choose a payment method](../use-cases/payment.mdx).
+When the user chooses between several forms, the value is a
+[variant](../reading-the-examples.md#one-of-several-cases), such as `Card(…) | Transfer(…) | OnDelivery`.
+`nestedCaseField` opens the form held by one of its constructors. Tell it how to read the value and how to
+put it back: see [Choose a payment method](../use-cases/payment.mdx).

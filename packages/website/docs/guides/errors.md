@@ -35,6 +35,9 @@ To wait until the user leaves the field, call `validate` in your input:
 `true` when there is none. `form.validateExcept([Field(Notes)])` does the same for all the others.
 This is what [a form in steps](../use-cases/wizard.mdx) needs.
 
+`Field(…)` wraps each name because an array only holds values of one type, and the fields of a string and of
+a number do not have the same one.
+
 ## Listing them
 
 `ReForm.useErrors()` returns the visible errors of the whole form, in the order of your rules, with

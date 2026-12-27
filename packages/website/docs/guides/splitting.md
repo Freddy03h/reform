@@ -5,7 +5,7 @@ description: "What goes where, once a form has several levels or is used in seve
 
 A small form fits in one file, with a `module Form` followed by its component. The examples of this
 site do so. When a form is nested in another one, or used by several pages, give it a file. A file is
-a module, so the content of `module Form = { … }` moves there as it is.
+[a module](../reading-the-examples.md#modules), so the content of `module Form = { … }` moves there as it is.
 
 | File | Holds | Knows about |
 | --- | --- | --- |

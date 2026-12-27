@@ -1,6 +1,6 @@
 ---
 title: Choose a payment method
-description: "A variant: each choice has its own fields."
+description: "Each choice has its own fields."
 ---
 
 import * as Form from "examples/src/Payment.res.mjs";
@@ -13,7 +13,8 @@ import shortPayment from "short-examples/src/Payment.res?source";
 import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
-The type says it all: a payment is a card, a transfer or nothing more. A card without a number cannot
+A payment is a card, a transfer, or cash on delivery with nothing to fill in. The type says it, with a
+[variant](../reading-the-examples.md#one-of-several-cases). A card without a number cannot
 reach the server, and the fields of the other methods do not exist.
 
 The card number is formatted while typing, by changing what goes through `handleChange`.

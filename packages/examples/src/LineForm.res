@@ -31,6 +31,6 @@ let parse = parser((_, {check}) => {
 // An unfinished line counts for nothing
 let amount = line =>
   switch parse(line) {
-  | Ok({quantity, price}) => quantity->Int.toFloat *. price
+  | Ok({quantity, price}) => quantity->Int.toFloat * price
   | Error(_) => 0.
   }

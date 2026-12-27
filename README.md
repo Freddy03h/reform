@@ -33,6 +33,9 @@ Add to `rescript.json`:
 
 ## Usage
 
+New to ReScript? [Reading the examples](https://freddy03h.github.io/reform/docs/reading-the-examples)
+explains this syntax to React developers.
+
 ```rescript
 // The form: what the user types, and what makes it valid
 

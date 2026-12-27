@@ -3,6 +3,9 @@ title: API
 description: "Everything ReForm exports."
 ---
 
+[Reading a type](./reading-the-examples.md#reading-a-type) helps with the signatures of this page. In short,
+`~name` is an argument given by its name, `=?` means that it is optional, and `'output` is a generic.
+
 ## `ReForm.Make(Lenses)`
 
 Creates a form for a type of values. `Lenses` is the module written by `%lenses`.

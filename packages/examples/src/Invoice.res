@@ -85,7 +85,7 @@ module Total = {
   @react.component
   let make = () => {
     let {lines} = InvoiceForm.useFormExn().values
-    let total = lines->Array.reduce(0., (total, line) => total +. LineForm.amount(line))
+    let total = lines->Array.reduce(0., (total, line) => total + LineForm.amount(line))
 
     <output> {`Total: ${total->Float.toFixed(~digits=2)}`->React.string} </output>
   }

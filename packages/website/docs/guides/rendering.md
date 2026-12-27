@@ -4,7 +4,7 @@ description: "`form.values` holds the values. What renders again when they chang
 ---
 
 `form.values` holds the values, in the component that calls `Form.useForm` as in the ones inside the
-`Provider`.
+`Provider`. The latter get the form with `Form.useFormExn()`:
 
 ```rescript
 module Form = {
@@ -19,7 +19,7 @@ module Total = {
     let {price, quantity} = Form.useFormExn().values
 
     let total = switch (Form.Rule.float(price), Form.Rule.int(quantity)) {
-    | (Ok(price), Ok(quantity)) => price *. quantity->Int.toFloat
+    | (Ok(price), Ok(quantity)) => price * quantity->Int.toFloat
     | _ => 0.
     }
 
@@ -27,6 +27,8 @@ module Total = {
   }
 }
 ```
+
+A rule is a function, so `Form.Rule.float` can be called to read a number.
 
 | To read | Use |
 | --- | --- |

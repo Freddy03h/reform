@@ -14,8 +14,10 @@ import shortCheckout from "short-examples/src/Checkout.res?source";
 import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
-`AddressForm` does not know that it is used here, nor how many times. `None` means "same address", and
-the fields of the billing address only exist when there is one.
+`AddressForm` does not know that it is used here, nor how many times.
+
+The billing address is an [`option`](../reading-the-examples.md#a-value-that-may-be-missing): `None` means
+"same address", and its fields only exist when there is one.
 
 This form is [split into files](../guides/splitting.md): one for each form, and the components apart.
 

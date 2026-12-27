@@ -10,9 +10,19 @@ import shortLogin from "short-examples/src/Login.res?source";
 import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
+ReForm holds the state of a form: what was typed, which errors to show, and whether it is being sent. It
+renders nothing, so it works with your own components, on the web and in React Native.
+
+It is written in [ReScript](https://rescript-lang.org/), a typed language that compiles to JavaScript.
+If you know React better than ReScript, open [Reading the examples](./reading-the-examples.md) next to
+this page: it explains the syntax you will meet.
+
 ## Install
 
-ReForm needs ReScript 12, React 19.2.3 and `@rescript/react` 0.15, or later versions.
+You need a project with ReScript 12, React 19.2.3 and `@rescript/react` 0.15, or later versions. To add
+ReScript to an application, follow its
+[installation guide](https://rescript-lang.org/docs/manual/installation/), then
+[the one for React](https://rescript-lang.org/docs/react/installation/).
 With the prereleases of ReScript 13, use `@rescript/react` 0.16.
 
 ```sh
@@ -20,7 +30,7 @@ npm install @freddy03h/reform
 npm install --save-dev @freddy03h/lenses-ppx
 ```
 
-Add both to `rescript.json`:
+Add both to `rescript.json`, the settings of the compiler:
 
 ```json
 {
@@ -29,8 +39,9 @@ Add both to `rescript.json`:
 }
 ```
 
-The ppx writes one constructor for each field of a record, with functions to read and to replace
-it. ReForm works without it if you prefer to [write them yourself](./api.md#without-the-ppx).
+The second package is a ppx, a plugin of the compiler. It writes one constructor for each field of a
+record, with functions to read it (getter) and to replace it (setter): you write `email: string`, and
+get `Email` to name this field. See [what it writes](./reading-the-examples.md#what-lenses-writes).
 
 ## Describe the form
 
@@ -59,13 +70,46 @@ module Form = {
 }
 ```
 
-`On(Email, …)` only accepts a rule made for the type of `email`. `parse` can also turn the values into
-something else, such as a string into a number: see [Rules and conversions](./guides/rules.md).
+The two `include` are the same in every form. What you write is the type of the values, and `parse`.
+
+Each `On` puts a rule on a field, and only accepts a rule made for the type of this field: a rule for
+numbers on `Email` does not compile. `parse` can also turn the values into something else, such as a
+string into a number: see [Rules and conversions](./guides/rules.md).
 
 ## Use it in a component
 
-The second part is a React component. It creates the form, gives it to its fields, and says what to do
-once the values are valid.
+The second part is a React component. It creates the form with a hook:
+
+```rescript nocheck
+let form = Form.useForm(
+  ~initialState={email: "", password: ""},
+  ~parse=Form.parse,
+  ~onSubmit=Form.promise(async values => {
+    await Api.logIn(values)
+    Ok()
+  }),
+)
+```
+
+- `~initialState` holds the first values.
+- `~onSubmit` only runs when `parse` accepts the values. `Form.promise` is there for functions that
+  return a promise: `Ok()` means saved. There is [more to do with a submit](./guides/sending.md).
+
+Then it gives the form to its fields:
+
+```rescript nocheck
+<Form.Provider value=form>
+  <form onSubmit=form.onSubmit>
+    <Form.Field field=Email render={({value, error, handleChange}) => …} />
+  </form>
+</Form.Provider>
+```
+
+- `Form.Provider` is a React context: every component inside it can use the form.
+- `Form.Field` gives the value of one field, its error when it has to be shown, and the function that
+  changes it. What you render with them is up to you.
+
+All together, with its code below:
 
 <Example
   of={Login}
@@ -76,14 +120,56 @@ once the values are valid.
   }}
 />
 
-- `Form.useForm` creates the form, a reducer with side effects: see
-  [How it works](./guides/how-it-works.md).
-- `onSubmit` only runs when `parse` accepts the values. `Form.promise` is there for functions that
-  return a promise: `Ok()` means saved. There is [more to do with a submit](./guides/sending.md).
-- `Form.Provider` gives the form to every component inside it.
-- `form.values` holds what was typed, wherever you [need to read it](./guides/rendering.md).
-- `Form.Field` gives the value of one field, its error, and the function that changes it. What you
-  render with them is up to you.
+The first version repeats plain HTML so that nothing is hidden. The second one is the same form with
+[components of your own](./guides/components.mdx), written once for all your forms.
 
-ReForm has no component for inputs. The examples of this site repeat plain HTML so that nothing is
-hidden, then show the same form with [components of your own](./guides/components.mdx).
+## In React Native
+
+The form is the same. Only what you render changes:
+
+```rescript nocheck
+<Form.Provider value=form>
+  <View>
+    <Form.Field
+      field=Email
+      render={({value, handleChange}) => <TextInput value onChangeText=handleChange />}
+    />
+
+    <Pressable onPress={_ => form.submit()}>
+      {_ => <Text> {"Log in"->React.string} </Text>}
+    </Pressable>
+  </View>
+</Form.Provider>
+```
+
+`onChangeText` gives a string, which is what `handleChange` takes. There is no `<form>`, so the button
+calls `form.submit()`. These components come from
+[rescript-react-native](https://github.com/rescript-react-native/rescript-react-native), and
+[a complete form](./use-cases/native.mdx) is among the use cases.
+
+## If you know React Hook Form
+
+The ideas are close, with other names:
+
+| React Hook Form | ReForm |
+| --- | --- |
+| `defaultValues` | `~initialState` |
+| `resolver`, `rules` | `~parse` |
+| `handleSubmit(onValid)` | `~onSubmit`, then `form.onSubmit` or `form.submit()` |
+| `<Controller render>` | `<Form.Field render>` |
+| `FormProvider`, `useFormContext()` | `Form.Provider`, `Form.useFormExn()` |
+| `watch("email")` | `form.values.email` |
+| `trigger("email")` | `form.validateField(Email)` |
+| `setError` | `form.addErrors`, or `send(Refused(…))` for an answer of the server |
+| `reset()` | `form.resetForm()` |
+| `useFieldArray` | [`nestedArrayField`](./guides/nested.md) |
+
+The main difference: there is no `register`. ReForm holds the values in a React state, not in the inputs
+of the page.
+
+## Next
+
+- [Rules and conversions](./guides/rules.md), then [Sending the form](./guides/sending.md): what most
+  forms need.
+- [Use cases](./use-cases/index.md): complete forms to try and to copy.
+- [How it works](./guides/how-it-works.md): the idea behind `onSubmit`.

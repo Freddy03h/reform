@@ -13,7 +13,8 @@ each `render`, and it is a fine way to begin. Once the same lines come back, wri
 
 Every [use case](../use-cases/index.md) shows both versions of the same form.
 
-It works because what a field gives depends on the type of its value, never on the form:
+It works because what a field gives depends on the type of its value, never on the form. `'value` is a
+generic: it is `string` for the field of an email, and `bool` for a checkbox.
 
 ```rescript
 type fieldInterface<'value> = {

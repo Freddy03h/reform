@@ -3,6 +3,13 @@ title: Sending the form
 description: "Submit, wait for the server, show what it refused, and what to do next."
 ---
 
+There are two ways to write `onSubmit`:
+
+- [With a promise](#with-a-promise), when you only have to save and to show what was refused.
+- As a side effect, described first, when you also want to cancel the work or to go on with the form.
+
+## As a side effect
+
 `onSubmit` is a side effect, in the sense of
 [ReScript React Update](https://github.com/bloodyowl/rescript-react-update): a function that starts
 some work, answers later by sending something, and may return a function that cancels the work.
@@ -43,6 +50,8 @@ let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
   Some(() => request->Api.cancel)
 }
 ```
+
+`Api` is your own code, here a request that calls `onDone` with one of three answers.
 
 The form is `Submitting` until `send`, and ignores further submits: a double click sends once.
 
@@ -86,7 +95,7 @@ for them:
 `Ok()` sends `Saved`, `Error` sends `Refused`. A rejected promise makes the form
 `SubmitFailed(None)`, and the exception goes to the console.
 
-The type of the values is only needed when you read their fields. Without it, the compiler does not
+The type of the values, `(values: Form.state)`, is only needed when you read their fields. Without it, the compiler does not
 know the record yet.
 
 As soon as something has to be cancelled, or done with the form afterwards, write the side effect

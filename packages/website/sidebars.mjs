@@ -8,6 +8,7 @@ const useCases = (label, names) => ({
 export default {
   docs: [
     "getting-started",
+    "reading-the-examples",
     {
       type: "category",
       label: "Guides",

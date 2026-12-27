@@ -16,6 +16,8 @@ is a component already.
 
 The server is a function that waits a little, then shows what it received.
 
+New to ReScript? [Reading the examples](../reading-the-examples.md) explains the syntax they use.
+
 ## Everyday forms
 
 | | |
@@ -32,7 +34,7 @@ The server is a function that waits a little, then shows what it received.
 | | |
 | --- | --- |
 | [Country and city](./location.mdx) | Options that depend on another field. |
-| [Choose a payment method](./payment.mdx) | A variant: each choice has its own fields. |
+| [Choose a payment method](./payment.mdx) | Each choice has its own fields. |
 | [Draft or publish](./article.mdx) | Two submit buttons, with different rules. |
 
 ## Nested forms and arrays

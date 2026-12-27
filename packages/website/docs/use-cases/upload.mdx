@@ -10,8 +10,8 @@ import shortUpload from "short-examples/src/Upload.res?source";
 import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
-A file is a value like any other. `Rule.required` turns `option<File.t>` into `File.t`: what is sent
-always has a picture.
+A file is a value like any other. There is none at first, so its type is `option<File.t>`. `Rule.required`
+turns it into `File.t`: what is sent always has a picture.
 
 <Example
   of={Form}
