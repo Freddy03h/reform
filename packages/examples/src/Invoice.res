@@ -107,10 +107,10 @@ let make = () => {
       lines: [{label: "Notebook", quantity: "2", price: "4.50"}, Line.empty],
     },
     ~parse=Form.parse,
-    ~onSubmit=async (invoice: invoice) => {
+    ~onSubmit=Form.promise(async (invoice: invoice) => {
       await Server.save(invoice)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

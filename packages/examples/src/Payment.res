@@ -103,10 +103,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={method: Card(Card.empty)},
     ~parse=Form.parse,
-    ~onSubmit=async payment => {
+    ~onSubmit=Form.promise(async payment => {
       await Server.save(payment)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

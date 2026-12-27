@@ -15,14 +15,14 @@ let mountParent = async (
   ~initialState,
   ~parse=?,
   ~onSubmit=?,
-  ~onSuccess=?,
+  ~sideEffect=?,
   ~onSubmitFail=?,
   ~validationStrategy=?,
   ~children=React.null,
 ) => {
   let probe = ParentProbe.make()
   let _ = await mount(
-    <Parent.Root initialState ?parse ?onSubmit ?onSuccess ?onSubmitFail ?validationStrategy>
+    <Parent.Root initialState ?parse ?onSubmit ?sideEffect ?onSubmitFail ?validationStrategy>
       <ParentProbe.Capture probe />
       {children}
     </Parent.Root>,
@@ -150,6 +150,107 @@ describe("ReForm: submit", () => {
     await act(() => form().resetForm())
     await answer(Rule.error("too late"))
     expect(form().getStatus().formState)->toEqual(Pristine)
+  })
+})
+
+describe("ReForm: submitting is a side effect", () => {
+  // Keeps the submission, for the test to answer
+  let mountPending = async (~cancel=?) => {
+    let last: ref<option<Parent.submission<Parent.state>>> = ref(None)
+    let sent = ref(0)
+    let form = await mountParent(~initialState=valid, ~sideEffect=submission => {
+      last := Some(submission)
+      sent := sent.contents + 1
+      cancel
+    })
+    await act(() => form().submit())
+    (form, last.contents->Option.getOrThrow, sent)
+  }
+
+  test("the form waits for an action", async () => {
+    let (form, {output, send}: Parent.submission<Parent.state>, sent) = await mountPending()
+    expect(output)->toEqual(valid)
+    expect(form().getStatus().formState)->toEqual(Submitting)
+    await act(() => form().submit())
+    expect(sent.contents)->toEqual(1)
+    await act(() => send(Saved))
+    expect(form().getStatus().formState)->toEqual(Valid)
+  })
+
+  test("only the first answer counts", async () => {
+    let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending()
+    await act(() => send(Refused([Parent.issue(Title, "Already used")])))
+    await act(() => send(Saved))
+    expect(form().getStatus().formState)->toEqual(Errored)
+    expect(form().getFieldError(Title))->toEqual(Some("Already used"))
+  })
+
+  test("the whole form can fail, with a message", async () => {
+    let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending()
+    await act(() => send(Failed("Closed on Sundays")))
+    expect(form().getStatus().formState)->toEqual(SubmitFailed(Some("Closed on Sundays")))
+  })
+
+  test("the form can start again right after the answer", async () => {
+    let (form, submission, _) = await mountPending()
+    await act(
+      () => {
+        submission.send(Saved)
+        submission.form.resetForm(~values=Parent.empty)
+      },
+    )
+    expect(form().getValues())->toEqual(Parent.empty)
+    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
+    expect(form().getFieldError(Title))->toEqual(None)
+  })
+
+  test("an answer given at once works too", async () => {
+    let form = await mountParent(
+      ~initialState=valid,
+      ~sideEffect=({send}) => {
+        send(Saved)
+        None
+      },
+    )
+    await act(() => form().submit())
+    expect(form().getStatus().formState)->toEqual(Valid)
+  })
+
+  test("resetForm cancels, once, and the late answer is ignored", async () => {
+    let cancelled = ref(0)
+    let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending(
+      ~cancel=() => cancelled := cancelled.contents + 1,
+    )
+    await act(() => form().resetForm())
+    await act(() => form().resetForm())
+    await act(() => send(Refused([])))
+    expect((cancelled.contents, form().getStatus().formState))->toEqual((1, Pristine))
+  })
+
+  test("leaving the page cancels, once", async () => {
+    let cancelled = ref(0)
+    let _ = await mountPending(~cancel=() => cancelled := cancelled.contents + 1)
+    await cleanup()
+    expect(cancelled.contents)->toEqual(1)
+  })
+
+  test("nothing is cancelled after the answer", async () => {
+    let cancelled = ref(0)
+    let (form, {send}: Parent.submission<Parent.state>, _) = await mountPending(
+      ~cancel=() => cancelled := cancelled.contents + 1,
+    )
+    await act(() => send(Saved))
+    await act(() => form().resetForm())
+    await cleanup()
+    expect(cancelled.contents)->toEqual(0)
+  })
+
+  test("an answer to an older submit is ignored", async () => {
+    let (form, first, _) = await mountPending()
+    await act(() => form().resetForm())
+    await act(() => form().submit())
+    await act(() => first.send(Refused([])))
+    expect(form().getStatus().formState)->toEqual(Submitting)
   })
 })
 
@@ -292,29 +393,6 @@ describe("ReForm: writes at the root", () => {
     expect(form().getStatus().formState)->toEqual(Dirty)
   })
 
-  test("onSuccess can start again from an empty form", async () => {
-    let form = await mountParent(
-      ~initialState=Parent.empty,
-      ~onSuccess=(form, _) => form.resetForm(~values=Parent.empty),
-    )
-    await act(() => form().handleChange(Title, "A"))
-    await act(() => form().submit())
-    expect(form().getValues())->toEqual(Parent.empty)
-    expect(form().getStatus())->toEqual({formState: Pristine, isDirty: false})
-    expect(form().getFieldError(Title))->toEqual(None)
-  })
-
-  test("onSuccess is not called when the server refuses", async () => {
-    let called = ref(0)
-    let form = await mountParent(
-      ~initialState=valid,
-      ~onSubmit=async _ => ReForm.Rule.error("422"),
-      ~onSuccess=(_, _) => called := called.contents + 1,
-    )
-    await act(() => form().submit())
-    expect(called.contents)->toEqual(0)
-  })
-
   test("resetForm with values makes them the saved ones", async () => {
     let form = await mountParent(~initialState=Parent.empty)
     await act(() => form().submit())
@@ -442,7 +520,7 @@ describe("ReForm: validation", () => {
                 _ => values,
               ),
           ),
-          ~onSubmit=async _ => Ok(),
+          ~onSubmit=Child.promise(async _ => Ok()),
         )
         <Child.Provider value=form>
           <ChildProbe.Capture probe />
@@ -773,7 +851,7 @@ describe("ReForm: names and errors of the fields", () => {
         let form = Child.use(
           ~initialState={...named("a"), tags: ["x", "y", "y"]},
           ~parse=Child.parse,
-          ~onSubmit=async _ => Ok(),
+          ~onSubmit=Child.promise(async _ => Ok()),
         )
         <Child.Provider value=form>
           <ChildProbe.Capture probe />

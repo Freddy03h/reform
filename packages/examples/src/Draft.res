@@ -38,18 +38,20 @@ module Autosave = {
 
 @react.component
 let make = () => {
-  let form = Form.use(
-    ~initialState={note: ""},
-    ~parse=Form.parse,
-    ~onSubmit=async values => {
-      await Server.save(values)
-      Ok()
-    },
-    ~onSuccess=(form, _) => {
+  let form = Form.use(~initialState={note: ""}, ~parse=Form.parse, ~onSubmit=({
+    output,
+    form,
+    send,
+  }) => {
+    let run = async () => {
+      await Server.save(output)
+      send(Saved)
       Browser.Storage.remove(key)
       form.resetForm(~values={note: ""})
-    },
-  )
+    }
+    run()->ignore
+    None
+  })
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

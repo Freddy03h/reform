@@ -1,6 +1,7 @@
 module Helpers = ReForm__Helpers
 module Rule = ReForm__Rule
 module Store = ReForm__Store
+module Update = ReForm__Update
 module Watch = ReForm__Watch
 
 module type Config = {
@@ -36,7 +37,16 @@ type root = {
   resetForm: unit => unit,
   // The current values become the saved ones
   restart: unit => unit,
+  // The form leaves the page: runs the cancel function of a pending submit
+  cancel: unit => unit,
 }
+
+// How a submit ends: everything is saved, some fields are refused, or the whole form failed.
+// `Refused` takes the same errors as a rule gives.
+type answer =
+  | Saved
+  | Refused(array<Rule.issue>)
+  | Failed(string)
 
 // Window on a part of the form: the whole root, a nested form or an array item. It owns no state.
 // `update` always receives the latest values, so several writes in the same event add up.
@@ -166,6 +176,13 @@ module Make = (Config: Config) => {
     resetForm: (~values: Config.state=?) => unit,
   }
 
+  // What `onSubmit` receives. `output` is what `parse` built.
+  type submission<'output> = {
+    output: 'output,
+    form: api,
+    send: answer => unit,
+  }
+
   type rec fieldRule = On(Config.field<'value>, Rule.t<'value, 'output>): fieldRule
 
   type check = {
@@ -200,11 +217,27 @@ module Make = (Config: Config) => {
 
   // For a form sent as it was typed: only lists the rules, `parse` returns the values unchanged.
   // To send something else than the input, use `parser`.
-  let rules = (list: Config.state => array<fieldRule>): Rule.t<Config.state, Config.state> =>
+  let rules = (rulesOf: Config.state => array<fieldRule>): Rule.t<Config.state, Config.state> =>
     parser((values, {rules}) => {
-      rules(list(values))
+      rules(rulesOf(values))
       Some(values)
     })
+
+  // `onSubmit` for a function that returns a promise. When something must be cancelled, or done
+  // with the form afterwards, write `onSubmit` itself.
+  let promise = (save: 'output => promise<result<unit, array<Rule.issue>>>) =>
+    ({output, send}: submission<'output>): option<unit => unit> => {
+      let run = async () =>
+        switch await save(output) {
+        | Ok() => send(Saved)
+        | Error(issues) => send(Refused(issues))
+        | exception error =>
+          Console.error(error)
+          send(Refused([]))
+        }
+      run()->ignore
+      None
+    }
 
   let formContext: React.Context.t<option<api>> = React.createContext(None)
 
@@ -458,22 +491,34 @@ module Make = (Config: Config) => {
     })
   }
 
-  type config<'output, 'response> = {
+  type config<'output> = {
     parse: Rule.t<Config.state, 'output>,
-    onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
-    onSuccess: (api, 'response) => unit,
+    onSubmit: submission<'output> => option<unit => unit>,
     onSubmitFail: api => unit,
     validationStrategy: validationStrategy,
   }
 
   type snapshot = {
     values: Config.state,
+    // Last values known to the server: what `resetForm` restores
+    saved: Config.state,
     store: Store.t,
+    // Number of the last submit: an answer to an older one is ignored
+    attempt: int,
+    cancel: option<unit => unit>,
   }
 
-  let makeRoot = (~initialState, config: React.ref<config<'output, 'response>>): api => {
-    let withErrors = ({values, store}) => {
-      values,
+  type action =
+    | Write((Config.state, Store.t) => (Config.state, Store.t))
+    | Submit
+    | Started(int, option<unit => unit>)
+    | Answer(int, Config.state, answer)
+    | Reset(Config.state)
+    | Leave
+
+  let makeRoot = (~initialState, config: React.ref<config<'output>>): api => {
+    let withErrors = ({values, store} as snapshot) => {
+      ...snapshot,
       store: store->Store.withIssues(
         switch config.current.parse(values) {
         | Ok(_) => []
@@ -482,130 +527,170 @@ module Make = (Config: Config) => {
       ),
     }
 
-    // Last values known to the server: what `resetForm` restores
-    let saved = ref(initialState)
-    let current = ref(withErrors({values: initialState, store: Store.empty}))
-    let attempt = ref(0)
-    let listeners = Set.make()
-
-    let commit = next => {
-      current := next
-      listeners->Set.forEach(listener => listener())
+    let settle = ({values, saved, store} as snapshot, ~isChanged) => {
+      ...snapshot,
+      store: store->Store.settle(~isDirty=!Watch.isEqual(values, saved), ~isChanged),
     }
 
-    let restart = values => {
-      saved := values
-      commit(withErrors({values, store: Store.empty}))
+    let withFormState = ({store} as snapshot, formState) => {
+      ...snapshot,
+      store: {...store, formState},
     }
 
-    let send = async (output, ~id, ~values, ~form) => {
-      let result = switch await config.current.onSubmit(output) {
-      | result => result
-      | exception error =>
-        Console.error(error)
-        Error([])
-      }
-      let {store, values: currentValues} = current.contents
+    let form = ref(None)
+    let withForm = fn => form.contents->Option.forEach(fn)
 
-      // The form was reset meanwhile: the answer no longer matters
-      if store.formState == Submitting && attempt.contents == id {
-        switch result {
-        | Error(issues) =>
-          let (store, whole) = store->Store.give("", issues)
-          let isOnFields = whole == None && !(issues->Array.isEmpty)
-          commit(
-            withErrors({
-              values: currentValues,
-              store: {...store, formState: isOnFields ? Errored : SubmitFailed(whole)},
-            }),
-          )
-        | Ok(response) =>
-          saved := values
-          // What changed while sending is not saved
-          let isDirty = !Watch.isEqual(currentValues, values)
-          commit({
-            values: currentValues,
-            store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
-          })
-          config.current.onSuccess(form, response)
-        }
-      }
-    }
+    let reducer = (snapshot, action): Update.update<snapshot, action> => {
+      let {values, saved, store, attempt, cancel} = snapshot
+      let isSubmitting = store.formState == Submitting
 
-    let submit = form => {
-      let {values, store} = current.contents
-      if store.formState != Submitting {
+      switch action {
+      | Write(fn) =>
+        let (values, store) = fn(values, store)
+        Update(
+          {...snapshot, values, store}
+          ->withErrors
+          ->settle(~isChanged=values !== snapshot.values),
+        )
+
+      | Submit if isSubmitting => NoUpdate
+
+      | Submit =>
         let store = {...store, given: dict{}}->Store.show("")
+
         switch config.current.parse(values) {
         | Ok(output) =>
-          attempt := attempt.contents + 1
-          commit({values, store: {...store, errors: dict{}, formState: Submitting}})
-          send(output, ~id=attempt.contents, ~values, ~form)->ignore
+          let id = attempt + 1
+          UpdateWithSideEffects(
+            {
+              ...snapshot,
+              store: {...store, errors: dict{}, formState: Submitting},
+              attempt: id,
+            },
+            send =>
+              withForm(form => {
+                let answer = answer => send(Answer(id, values, answer))
+                switch config.current.onSubmit({output, form, send: answer}) {
+                | cancel => send(Started(id, cancel))
+                | exception error =>
+                  Console.error(error)
+                  answer(Refused([]))
+                }
+              }),
+          )
+
         | Error(issues) =>
           // An error of the whole form has no field to be shown on
           let formState = switch issues->Array.find(({path}) => path->Array.isEmpty) {
           | Some({message}) => SubmitFailed(Some(message))
           | None => Errored
           }
-          commit(withErrors({values, store: {...store, formState}}))
-          config.current.onSubmitFail(form)
+          UpdateWithSideEffects(
+            {...snapshot, store}->withErrors->withFormState(formState),
+            _ => withForm(config.current.onSubmitFail),
+          )
+        }
+
+      // The form was reset or sent again meanwhile, or this submit already has its answer
+      | Started(id, _) | Answer(id, _, _) if !isSubmitting || id != attempt => NoUpdate
+
+      | Started(_, None) => NoUpdate
+      | Started(_, cancel) => Update({...snapshot, cancel})
+
+      | Answer(_, sent, Saved) =>
+        // What changed while sending is not saved
+        let isDirty = !Watch.isEqual(values, sent)
+        Update({
+          ...snapshot,
+          saved: sent,
+          store: {...store, isDirty, formState: isDirty ? Dirty : Valid},
+          cancel: None,
+        })
+
+      | Answer(_, _, Refused(issues)) =>
+        let (store, whole) = store->Store.give("", issues)
+        let isOnFields = whole == None && !(issues->Array.isEmpty)
+        Update(
+          {...snapshot, store, cancel: None}
+          ->withErrors
+          ->withFormState(isOnFields ? Errored : SubmitFailed(whole)),
+        )
+
+      | Answer(_, _, Failed(message)) =>
+        Update({...snapshot, cancel: None}->withFormState(SubmitFailed(Some(message))))
+
+      | Reset(values) =>
+        UpdateWithSideEffects(
+          {values, saved: values, store: Store.empty, attempt, cancel: None}->withErrors,
+          _ => cancel->Option.forEach(cancel => cancel()),
+        )
+
+      | Leave =>
+        switch cancel {
+        | None => NoUpdate
+        | Some(cancel) =>
+          UpdateWithSideEffects(
+            {...snapshot, cancel: None}
+            ->withFormState(Watch.isEqual(values, saved) ? Pristine : Dirty)
+            ->withErrors,
+            _ => cancel(),
+          )
         }
       }
     }
 
-    let form = ref(None)
+    let {getState, send, subscribe} = Update.make(
+      reducer,
+      withErrors({
+        values: initialState,
+        saved: initialState,
+        store: Store.empty,
+        attempt: 0,
+        cancel: None,
+      }),
+    )
+
     let api = makeApi({
       path: "",
-      read: () => current.contents.values,
-      update: fn => {
-        let before = current.contents
-        let (values, store) = fn(before.values, before.store)
-        let {store} = withErrors({values, store})
-        commit({
-          values,
-          store: store->Store.settle(
-            ~isDirty=!Watch.isEqual(values, saved.contents),
-            ~isChanged=values !== before.values,
-          ),
-        })
-      },
+      read: () => getState().values,
+      update: fn => send(Write(fn)),
       root: {
-        getStore: () => current.contents.store,
-        subscribe: listener => {
-          listeners->Set.add(listener)
-          () => listeners->Set.delete(listener)->ignore
-        },
+        getStore: () => getState().store,
+        subscribe,
         getValidationStrategy: () => config.current.validationStrategy,
-        submit: () => form.contents->Option.forEach(submit),
-        resetForm: () => restart(saved.contents),
-        restart: () => restart(current.contents.values),
+        submit: () => send(Submit),
+        resetForm: () => send(Reset(getState().saved)),
+        restart: () => send(Reset(getState().values)),
+        cancel: () => send(Leave),
       },
     })
     form := Some(api)
     api
   }
 
-  // `parse` converts the input; `onSubmit` only receives its result. `onSubmit` resolves once the
-  // server has answered: `Ok()` when everything is saved, otherwise errors as a rule would return
-  // them, `Rule.error("Try again")` or `Error([issue(Email, "Already used")])`. Until then the form
-  // is `Submitting` and ignores further submits.
+  // `parse` converts the input, and `onSubmit` receives its result.
   //
-  // `onSuccess` runs once everything is saved, with what `Ok` holds, and `onSubmitFail` when a rule refuses the input.
+  // `onSubmit` is a side effect: it starts the work, answers with `send(Saved)`,
+  // `send(Refused(…))` or `send(Failed(…))`, and may return a function that cancels the work. ReForm
+  // calls it when the form is reset or leaves the page. Until the answer, the form is `Submitting`
+  // and ignores further submits. With async/await: `~onSubmit=Form.promise(async values => …)`.
+  //
+  // `onSubmitFail` runs when a rule refuses the input.
   let use = (
     ~initialState,
     ~parse: Rule.t<Config.state, 'output>,
-    ~onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
-    ~onSuccess=(_: api, _: 'response) => (),
+    ~onSubmit: submission<'output> => option<unit => unit>,
     ~onSubmitFail=(_: api) => (),
     ~validationStrategy=OnDemand,
   ): api => {
-    let latest = {parse, onSubmit, onSuccess, onSubmitFail, validationStrategy}
+    let latest = {parse, onSubmit, onSubmitFail, validationStrategy}
     let config = React.useRef(latest)
     React.useInsertionEffectOnEveryRender(() => {
       config.current = latest
       None
     })
     let (form, _) = React.useState(() => makeRoot(~initialState, config))
+    React.useEffect1(() => Some(form.scope.root.cancel), [form])
     form
   }
 }

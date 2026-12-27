@@ -26,10 +26,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={country: "", city: ""},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Server.save(values)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

@@ -34,10 +34,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={emails: ["ada@example.com", ""]},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Server.save(values)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

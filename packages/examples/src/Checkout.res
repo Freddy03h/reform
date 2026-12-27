@@ -42,10 +42,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={shipping: Address.empty, billing: None},
     ~parse=Form.parse,
-    ~onSubmit=async order => {
+    ~onSubmit=Form.promise(async order => {
       await Server.save(order)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

@@ -43,10 +43,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={name: "", email: "", plan: "", seats: "1"},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Server.save(values)
       Ok()
-    },
+    }),
   )
 
   let next = () =>

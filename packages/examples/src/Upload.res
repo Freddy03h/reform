@@ -48,13 +48,14 @@ module Picker = {
 
 @react.component
 let make = () => {
-  let form = Form.use(~initialState={title: "", file: None}, ~parse=Form.parse, ~onSubmit=async ((
-    title,
-    file,
-  )) => {
-    await Server.save({"title": title, "file": file->File.name})
-    Ok()
-  })
+  let form = Form.use(
+    ~initialState={title: "", file: None},
+    ~parse=Form.parse,
+    ~onSubmit=Form.promise(async ((title, file)) => {
+      await Server.save({"title": title, "file": file->File.name})
+      Ok()
+    }),
+  )
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

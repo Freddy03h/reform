@@ -25,10 +25,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={email: "", password: "", confirmation: "", terms: false},
     ~parse=Form.parse,
-    ~onSubmit=async ({email, password}) => {
+    ~onSubmit=Form.promise(async ({email, password}: Form.state) => {
       await Server.save({"email": email, "password": password})
       Ok()
-    },
+    }),
   )
   let password = Ui.text(~type_="password", ~autoComplete="new-password", ~checkOnBlur=true, ...)
 

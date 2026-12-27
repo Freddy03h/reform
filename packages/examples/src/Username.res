@@ -41,15 +41,18 @@ module Availability = {
 
 @react.component
 let make = () => {
-  let form = Form.use(~initialState={username: ""}, ~parse=Form.parse, ~onSubmit=async ({
-    username,
-  }) => {
-    if await Server.isTaken(username) {
-      Error([Form.taken])
-    } else {
-      Ok(await Server.save({"username": username}))
-    }
-  })
+  let form = Form.use(
+    ~initialState={username: ""},
+    ~parse=Form.parse,
+    // The server has the last word: someone may have been faster
+    ~onSubmit=Form.promise(async ({username}: Form.state) =>
+      if await Server.isTaken(username) {
+        Error([Form.taken])
+      } else {
+        Ok(await Server.save({"username": username}))
+      }
+    ),
+  )
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

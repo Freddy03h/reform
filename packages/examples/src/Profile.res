@@ -10,7 +10,7 @@ module Form = {
 let save = async ({name, bio}: Form.state) => {
   let saved: Form.state = {name: name->String.trim, bio: bio->String.trim}
   await Server.save(saved)
-  Ok(saved)
+  saved
 }
 
 module LeaveGuard = {
@@ -42,10 +42,15 @@ module Cancel = {
 
 @react.component
 let make = (~user: Form.state={name: "Ada", bio: "First programmer"}) => {
-  let form = Form.use(~initialState=user, ~parse=Form.parse, ~onSubmit=save, ~onSuccess=(
-    form,
-    saved,
-  ) => form.resetForm(~values=saved))
+  let form = Form.use(~initialState=user, ~parse=Form.parse, ~onSubmit=({output, form, send}) => {
+    let run = async () => {
+      let saved = await save(output)
+      send(Saved)
+      form.resetForm(~values=saved)
+    }
+    run()->ignore
+    None
+  })
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>

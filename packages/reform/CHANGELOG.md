@@ -12,7 +12,8 @@ First version of the fork, as `@freddy03h/reform`. See the
 
 - Requires ReScript 12, React 19.2 and `@rescript/react` 0.15.
 - ReSchema is gone: `rules` lists the checks of a form, `parser` also converts its values.
-- `onSubmit` returns a promise of a `result`. The form is `Submitting` until then.
+- `onSubmit` is still a side effect, and must end with `send(Saved)`, `send(Refused(…))` or
+  `send(Failed(…))`. The form is `Submitting` until then.
 - Values and status are read with `useWatch` and `useStatus`. The component that calls `use` no
   longer renders on every change.
 - Errors are shown from the first submit by default.
@@ -21,9 +22,12 @@ First version of the fork, as `@freddy03h/reform`. See the
 
 - Nested forms: `nestedField`, `nestedOptionField`, `nestedCaseField` and `nestedArrayField`.
 - Errors of the server on their field, and `addErrors` for a check made while typing.
-- `onSuccess`, and `resetForm(~values)`.
+- The cancel function of `onSubmit` runs when the form is reset or leaves the page.
+- `Form.promise`, for an `onSubmit` with async/await.
+- `rules` inside `parser`, to convert some fields and send the others as they were typed.
+- `resetForm(~values)`.
 - `useErrors`, and a stable `name` for each field.
-- `useItemKeys` for lists of plain values.
+- `useItemKeys` for arrays of plain values.
 - `validateExcept` for forms in steps.
 - Rendering on the server.
 

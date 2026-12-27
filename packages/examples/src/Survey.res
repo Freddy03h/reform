@@ -61,10 +61,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={questions: [Question.empty]},
     ~parse=Form.parse,
-    ~onSubmit=async survey => {
+    ~onSubmit=Form.promise(async survey => {
       await Server.save(survey)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

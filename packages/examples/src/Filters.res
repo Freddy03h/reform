@@ -66,7 +66,7 @@ let make = () => {
   let form = Form.use(
     ~initialState=Form.empty,
     ~parse=values => Ok(values),
-    ~onSubmit=async _ => Ok(),
+    ~onSubmit=Form.promise(async _ => Ok()),
   )
 
   <Form.Provider value=form>

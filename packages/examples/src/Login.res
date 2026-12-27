@@ -11,10 +11,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={email: "", password: ""},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Server.save(values)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>

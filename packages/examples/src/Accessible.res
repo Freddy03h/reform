@@ -45,10 +45,10 @@ let make = () => {
   let form = Form.use(
     ~initialState={name: "", email: "", reason: ""},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Server.save(values)
       Ok()
-    },
+    }),
     ~onSubmitFail=form => form.getErrors()->Array.get(0)->Option.forEach(({name}) => focus(name)),
   )
 

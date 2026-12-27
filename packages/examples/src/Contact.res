@@ -8,7 +8,7 @@ module Form = {
 }
 
 // The server has its own rules, and answers like ours do
-let send = async (values: Form.state) => {
+let post = async (values: Form.state) => {
   await Server.save(values)
   if values.message->String.includes("http") {
     ReForm.Rule.error("Our spam filter refused this message")
@@ -22,12 +22,22 @@ let send = async (values: Form.state) => {
 @react.component
 let make = () => {
   let (sent, setSent) = React.useState(() => 0)
-  let form = Form.use(~initialState=Form.empty, ~parse=Form.parse, ~onSubmit=send, ~onSuccess=(
+  let form = Form.use(~initialState=Form.empty, ~parse=Form.parse, ~onSubmit=({
+    output,
     form,
-    _,
-  ) => {
-    form.resetForm(~values=Form.empty)
-    setSent(sent => sent + 1)
+    send,
+  }) => {
+    let run = async () => {
+      switch await post(output) {
+      | Ok() =>
+        send(Saved)
+        form.resetForm(~values=Form.empty)
+        setSent(sent => sent + 1)
+      | Error(issues) => send(Refused(issues))
+      }
+    }
+    run()->ignore
+    None
   })
 
   <Form.Provider value=form>

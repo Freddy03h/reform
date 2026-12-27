@@ -43,7 +43,7 @@ module Parent = {
       ~initialState,
       ~parse=parse,
       ~onSubmit=async _ => Ok(),
-      ~onSuccess=(_, _) => (),
+      ~sideEffect=?,
       ~onSubmitFail=_ => (),
       ~validationStrategy=ReForm.OnDemand,
       ~children,
@@ -51,8 +51,7 @@ module Parent = {
       let form = use(
         ~initialState,
         ~parse,
-        ~onSubmit,
-        ~onSuccess,
+        ~onSubmit=sideEffect->Option.getOr(promise(onSubmit)),
         ~onSubmitFail,
         ~validationStrategy,
       )
