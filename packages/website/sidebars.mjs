@@ -18,6 +18,7 @@ export default {
         "schemas",
         "errors",
         "sending",
+        "react-actions",
         "nested",
         "splitting",
         "rendering",

@@ -30,7 +30,7 @@ First version of the fork, as `@freddy03h/reform`. See the
 - `useErrors`, and a stable `name` for each field.
 - `useItemKeys` for arrays of plain values.
 - `validateExcept` for forms in steps.
-- Rendering on the server.
+- Rendering on the server, and the same `parse` in React Server Components and Server Functions.
 
 ### Fixed
 

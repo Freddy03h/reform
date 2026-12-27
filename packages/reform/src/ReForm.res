@@ -86,8 +86,16 @@ let missingProvider = "ReForm: this component must be rendered inside the Provid
 let useInProviderExn = context =>
   React.useContext(context)->Option.getOrThrow(~message=missingProvider)
 
-let statusContext: React.Context.t<option<status>> = React.createContext(None)
-let errorsContext: React.Context.t<option<array<fieldError>>> = React.createContext(None)
+// Nothing renders with a context in React Server Components, so React has no `createContext` there.
+// A form must exist all the same: the server checks again what it receives, with the same `parse`.
+@module("react") external contextMaker: option<unknown> = "createContext"
+external withoutContext: {.} => React.Context.t<'a> = "%identity"
+
+let createContext = (): React.Context.t<option<'a>> =>
+  contextMaker == None ? withoutContext(Object.make()) : React.createContext(None)
+
+let statusContext: React.Context.t<option<status>> = createContext()
+let errorsContext: React.Context.t<option<array<fieldError>>> = createContext()
 
 module StatusProvider = {
   let make = React.Context.provider(statusContext)
@@ -243,7 +251,7 @@ module Make = (Config: Config) => {
       None
     }
 
-  let formContext: React.Context.t<option<api>> = React.createContext(None)
+  let formContext: React.Context.t<option<api>> = createContext()
 
   module Context = {
     let make = React.Context.provider(formContext)
