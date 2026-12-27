@@ -1,0 +1,41 @@
+---
+title: Check again on the server
+description: "One set of rules, for the browser and for a Server Function."
+---
+
+import * as Form from "examples/src/Ticket.res.mjs";
+import ticketForm from "examples/src/TicketForm.res?source";
+import ticketActions from "examples/src/TicketActions.res?source";
+import ticket from "examples/src/Ticket.res?source";
+import * as ShortForm from "short-examples/src/Ticket.res.mjs";
+import shortTicket from "short-examples/src/Ticket.res?source";
+import fields from "short-examples/src/Fields.res?source";
+import Example from "@site/src/components/Example";
+
+Four seats are left, and only the server knows it. Ask for five: the browser accepts, the server refuses,
+and the error is on the field.
+
+The browser sends what was typed. The server runs the same `parse` again, since anyone can call it, and
+gets a number for the seats.
+
+This site has no server, so the function runs in your browser here. With React Server Components, in
+Next.js for example, the same files run it on the server. [With React actions](../guides/react-actions.md)
+explains them.
+
+<Example
+  of={Form}
+  files={{
+    "TicketForm.res": ticketForm,
+    "TicketActions.res": ticketActions,
+    "Ticket.res": ticket,
+  }}
+  short={{
+    of: ShortForm,
+    files: {
+      "TicketForm.res": ticketForm,
+      "TicketActions.res": ticketActions,
+      "Ticket.res": shortTicket,
+      "Fields.res": fields,
+    },
+  }}
+/>

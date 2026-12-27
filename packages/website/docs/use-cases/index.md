@@ -53,6 +53,7 @@ The server is a function that waits a little, then shows what it received.
 | [Keep a draft](./draft.mdx) | Autosave in the browser. |
 | [Search filters](./filters.mdx) | A form without a submit, in the address of the page. |
 | [Upload a picture](./upload.mdx) | A file, with its type and size. |
+| [Check again on the server](./ticket.mdx) | The same rules in a Server Function. |
 
 ## Demanding forms
 

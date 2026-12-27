@@ -575,6 +575,25 @@ versions->Array.forEach(version =>
         )
       },
     )
+
+    test(
+      "Ticket: the server checks again, and knows what is left",
+      async () => {
+        let page = await start("Ticket")
+        await page->fill("Seats", "0")
+        await page->press("Reserve")
+        expect(page->errors)->toEqual(["Not a valid email", "At least one"])
+        await page->fill("Email", "ada@example.com")
+        await page->fill("Seats", "5")
+        await page->press("Reserve")
+        expect(page->errors)->toEqual(["Only 4 left"])
+        expect(sent())->toEqual(None)
+        await page->fill("Seats", "3")
+        expect(page->errors)->toEqual([])
+        await page->press("Reserve")
+        expect(sent())->toEqual(Some(json({"email": "ada@example.com", "seats": 3})))
+      },
+    )
   })
 )
 

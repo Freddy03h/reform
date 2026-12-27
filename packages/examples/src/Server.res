@@ -16,6 +16,11 @@ let isTaken = async name => {
   ["ada", "admin", "grace"]->Array.includes(name->String.toLowerCase)
 }
 
+let seatsLeft = async () => {
+  await wait()
+  4
+}
+
 type answer = Received | UnknownDomain | Spam
 
 let contact = async (email, message) => {

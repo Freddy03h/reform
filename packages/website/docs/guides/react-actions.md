@@ -91,7 +91,11 @@ let make = () => {
 }
 ```
 
-"Only 10 left" appears on the `Seats` field, as any [error of the server](./sending.md).
+Only `parse` and `issue` work on the server. Without `'use client'` in this file, React fails with an
+error such as `useRef is not a function`.
+
+"Only 10 left" appears on the `Seats` field, as any [error of the server](./sending.md). See it at work
+in [Check again on the server](../use-cases/ticket.mdx).
 
 When the values are sent as they were typed, with `rules`, there is nothing to convert: `parse` is enough
 for both sides.

@@ -35,7 +35,7 @@ export default {
         useCases("Everyday forms", ["login", "sign-up", "contact", "product", "book", "profile"]),
         useCases("Values that depend on each other", ["location", "payment", "article"]),
         useCases("Nested forms and arrays", ["checkout", "invoice", "team", "survey"]),
-        useCases("With a server or a browser", ["username", "dialog", "draft", "filters", "upload"]),
+        useCases("With a server or a browser", ["username", "dialog", "draft", "filters", "upload", "ticket"]),
         useCases("Demanding forms", ["wizard", "stock", "accessible", "recipe", "booking"]),
         useCases("Beyond the web", ["native"]),
       ],

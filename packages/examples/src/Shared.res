@@ -8,5 +8,7 @@ module LineForm = LineForm
 module InvoiceForm = InvoiceForm
 module QuestionForm = QuestionForm
 module SurveyForm = SurveyForm
+module TicketForm = TicketForm
+module TicketActions = TicketActions
 module Browser = Browser
 module Server = Server
