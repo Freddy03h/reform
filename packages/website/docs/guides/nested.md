@@ -34,7 +34,7 @@ module Order = {
   let parse = rules(_ => [
     On(Shipping, Address.parse),
     On(Billing, Rule.optional(Address.parse)),
-    On(Others, Rule.list(Address.parse)),
+    On(Others, Rule.array(Address.parse)),
   ])
 
   module Shipping = {

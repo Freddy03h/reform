@@ -7,7 +7,7 @@ module Question = {
   let twoChoices = Rule.ensure(choices => choices->Array.length >= 2, "At least two choices")
   let parse = rules(_ => [
     On(Title, Rule.nonEmpty),
-    On(Choices, twoChoices->Rule.andThen(Rule.list(Rule.nonEmpty))),
+    On(Choices, twoChoices->Rule.andThen(Rule.array(Rule.nonEmpty))),
   ])
 
   module Fields = {
@@ -49,7 +49,7 @@ module Form = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = rules(_ => [On(Questions, Rule.list(Question.parse))])
+  let parse = rules(_ => [On(Questions, Rule.array(Question.parse))])
 
   module NestedQuestions = {
     let make = nestedArrayField(Questions, Question.nested)

@@ -153,6 +153,23 @@ describe("ReForm: submit", () => {
   })
 })
 
+describe("ReForm: converting one field", () => {
+  test("rules checks the others, and every error is reported", async () => {
+    let parse = Child.parser(
+      (values, {check, rules}) => {
+        rules([On(Name, Child.Rule.nonEmpty)])
+        check(Note, Child.Rule.int)->Option.map(note => (values, note))
+      },
+    )
+    let valid = {...named("a"), note: "12"}
+    expect(parse(valid))->toEqual(Ok((valid, 12)))
+    expect(parse({...valid, name: ""}))->toEqual(Error([Child.issue(Name, "Required")]))
+    expect(parse({...valid, name: "", note: "x"}))->toEqual(
+      Error([Child.issue(Name, "Required"), Child.issue(Note, "Must be a whole number")]),
+    )
+  })
+})
+
 describe("ReForm: errors that no rule can find", () => {
   let mountRefused = async issues => {
     let probe = ChildProbe.make()
@@ -421,7 +438,7 @@ describe("ReForm: validation", () => {
           ~initialState={...named("a"), tags: ["", "ok", ""]},
           ~parse=Child.parser(
             (values, {check}) =>
-              check(Tags, Rule.list(Rule.nonEmpty->Rule.withError("empty")))->Option.map(
+              check(Tags, Rule.array(Rule.nonEmpty->Rule.withError("empty")))->Option.map(
                 _ => values,
               ),
           ),

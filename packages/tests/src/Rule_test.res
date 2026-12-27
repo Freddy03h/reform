@@ -55,13 +55,13 @@ describe("Rule", () => {
     expect((adult->Rule.withError("No"))("12")->message)->toEqual(Some("No"))
   })
 
-  test("list reports every wrong item at its index", async () => {
-    expect(Rule.list(Rule.int)(["1", "x", "3", ""]))->toEqual(
+  test("array reports every wrong item at its index", async () => {
+    expect(Rule.array(Rule.int)(["1", "x", "3", ""]))->toEqual(
       Error([
         {path: [Index(1)], message: "Must be a whole number"},
         {path: [Index(3)], message: "Must be a whole number"},
       ]),
     )
-    expect(Rule.list(Rule.int)(["1", "2"]))->toEqual(Ok([1, 2]))
+    expect(Rule.array(Rule.int)(["1", "2"]))->toEqual(Ok([1, 2]))
   })
 })

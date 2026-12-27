@@ -11,7 +11,7 @@ module Form = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = rules(_ => [On(Rows, Rule.list(Row.parse))])
+  let parse = rules(_ => [On(Rows, Rule.array(Row.parse))])
 
   module NestedRows = {
     let make = nestedArrayField(Rows, Row.nested)

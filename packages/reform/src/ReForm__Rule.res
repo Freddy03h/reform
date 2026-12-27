@@ -72,7 +72,7 @@ let optional = (rule: t<'a, 'b>): t<option<'a>, option<'b>> =>
     | Some(value) => rule(value)->Result.map(value => Some(value))
     }
 
-let list = (rule: t<'a, 'b>): t<array<'a>, array<'b>> =>
+let array = (rule: t<'a, 'b>): t<array<'a>, array<'b>> =>
   items => {
     let results = items->Array.map(item => rule(item))
     let issues = results->Array.flatMapWithIndex((result, index) =>

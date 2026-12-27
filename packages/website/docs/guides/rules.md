@@ -87,7 +87,7 @@ And to combine them:
 | `rule->withError("…")` | replaces the message |
 | `blank(rule)` | a blank string is `None`, otherwise `rule` applies |
 | `optional(rule)` | `None` is fine, otherwise `rule` applies |
-| `list(rule)` | applies `rule` to every item |
+| `array(rule)` | applies `rule` to every item |
 
 There is no rule for lengths, dates or phone numbers: `ensure` with your own message is one line.
 With a schema library, wrap it in a function that returns a `result`.

@@ -1,7 +1,7 @@
 // Everything ReForm knows about a form besides its values. There is only one, at the root: nested
 // forms read and write it under their own path.
 //
-// A path looks like "Order.Address.City". In a list it goes through the key of the item, not its
+// A path looks like "Order.Address.City". In an array it goes through the key of the item, not its
 // index ("Lines.+2.Price"), so that an error follows its item when the others move.
 
 module Rule = ReForm__Rule
@@ -106,7 +106,7 @@ let showExcept = (store, path, excluded) => {
 let shownError = (store, path) =>
   store.errors->Dict.get(path)->Option.flatMap(error => store->isShown(path) ? Some(error) : None)
 
-// Keys of the items of a list
+// Keys of the items of an array
 
 let keysOf = (store, path, ~length) =>
   switch store.itemKeys->Dict.get(path) {
@@ -132,7 +132,7 @@ let replaceKeys = (store, path, oldKeys, keys) => {
   {...store, itemKeys: store.itemKeys->setKeys([(path, keys)])}
 }
 
-// Updates the keys after a list was replaced: an unchanged item keeps its key, so does an item
+// Updates the keys after an array was replaced: an unchanged item keeps its key, so does an item
 // changed in place, and a new item gets a fresh one and hides its errors.
 let reconcile = (store, path, before: array<'a>, after: array<'a>) => {
   let oldKeys = store->keysOf(path, ~length=before->Array.length)

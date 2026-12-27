@@ -33,7 +33,7 @@ module Form = {
   let parse = parser((_, {check}) =>
     switch (
       check(Customer, Rule.nonEmpty),
-      check(Lines, someLines->Rule.andThen(Rule.list(Line.parse))),
+      check(Lines, someLines->Rule.andThen(Rule.array(Line.parse))),
     ) {
     | (Some(customer), Some(lines)) => Some(({customer, lines}: invoice))
     | _ => None

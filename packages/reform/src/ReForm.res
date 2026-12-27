@@ -38,7 +38,7 @@ type root = {
   restart: unit => unit,
 }
 
-// Window on a part of the form: the whole root, a nested form or a list item. It owns no state.
+// Window on a part of the form: the whole root, a nested form or an array item. It owns no state.
 // `update` always receives the latest values, so several writes in the same event add up.
 type scope<'value> = {
   path: string,
@@ -60,7 +60,7 @@ type itemChildren = {children: (~index: int) => React.element}
 
 // What a field receives. The type does not depend on the form: one input component fits all.
 type fieldInterface<'value> = {
-  // Unique in the form and stable, list items included: made for the name and id of an input
+  // Unique in the form and stable, array items included: made for the name and id of an input
   name: string,
   handleChange: 'value => unit,
   error: option<string>,
@@ -108,7 +108,7 @@ let useErrors = () => {
   Watch.use(~subscribe=root.subscribe, () => getErrors(root))
 }
 
-// A constructor without argument compiles to its name: `Title` is "Title". The one of a list item,
+// A constructor without argument compiles to its name: `Title` is "Title". The one of an array item,
 // `TagsAt(0)`, is an object: it stands for the first item of `Tags`.
 type itemField = {@as("TAG") tag: string, @as("_0") index: int}
 
@@ -166,12 +166,16 @@ module Make = (Config: Config) => {
     resetForm: (~values: Config.state=?) => unit,
   }
 
+  type rec fieldRule = On(Config.field<'value>, Rule.t<'value, 'output>): fieldRule
+
   type check = {
     check: 'value 'output. (Config.field<'value>, Rule.t<'value, 'output>) => option<'output>,
+    rules: array<fieldRule> => unit,
   }
 
   // Rule of the whole form. `check` returns the converted value of a field, or `None` after noting
-  // its error: the result can only be built when every field it uses is valid.
+  // its error: the result can only be built when every field it uses is valid. `rules` checks the
+  // fields that are sent as they were typed.
   let parser = (build: (Config.state, check) => option<'output>): Rule.t<Config.state, 'output> =>
     values => {
       let found = []
@@ -182,7 +186,9 @@ module Make = (Config: Config) => {
           found->Array.pushMany(issues->Rule.under(segmentsOf(field)))
           None
         }
-      switch build(values, {check: check}) {
+      let rules = list => list->Array.forEach((On(field, rule)) => check(field, rule)->ignore)
+
+      switch build(values, {check, rules}) {
       | Some(output) if found->Array.isEmpty => Ok(output)
       | None if found->Array.isEmpty => Rule.error("Form refused without a field error")
       | Some(_) | None => Error(found)
@@ -192,14 +198,12 @@ module Make = (Config: Config) => {
   // An error on a field, to answer from `onSubmit` or for `addErrors`
   let issue = (field: Config.field<'a>, message): Rule.issue => {path: segmentsOf(field), message}
 
-  type rec fieldRule = On(Config.field<'value>, Rule.t<'value, 'output>): fieldRule
-
   // For a form sent as it was typed: only lists the rules, `parse` returns the values unchanged.
   // To send something else than the input, use `parser`.
   let rules = (list: Config.state => array<fieldRule>): Rule.t<Config.state, Config.state> =>
-    parser((values, {check}) => {
-      let results = list(values)->Array.map((On(field, rule)) => check(field, rule)->Option.isSome)
-      results->Array.every(isValid => isValid) ? Some(values) : None
+    parser((values, {rules}) => {
+      rules(list(values))
+      Some(values)
     })
 
   let formContext: React.Context.t<option<api>> = React.createContext(None)
@@ -245,19 +249,19 @@ module Make = (Config: Config) => {
       render(useField(field))
   }
 
-  let listPath = ({path, root}: scope<Config.state>, field) =>
+  let arrayPath = ({path, root}: scope<Config.state>, field) =>
     root.getStore()->Store.resolve(path, segmentsOf(field))
 
   let itemKeysOf = ({scope}: api, field: Config.field<array<'a>>) =>
     Watch.use(~subscribe=scope.root.subscribe, () =>
       scope.root.getStore()->Store.keysOf(
-        listPath(scope, field),
+        arrayPath(scope, field),
         ~length=Config.get(scope.read(), field)->Array.length,
       )
     )
 
-  // React keys of the items of a list, stable when it changes. For a list of plain values, such as
-  // strings; `nestedArrayField` takes care of a list of forms.
+  // React keys of the items of an array, stable when it changes. For an array of plain values, such
+  // as strings; `nestedArrayField` takes care of an array of forms.
   let useItemKeys = field => useFormExn()->itemKeysOf(field)
 
   // The api is the same at every level: only the window changes
@@ -417,7 +421,7 @@ module Make = (Config: Config) => {
   ): React.component<itemChildren> => {
     let item = React.component(({api: {scope}, itemKey, children}) => {
       let scope = React.useMemo2(() => {
-        let path = listPath(scope, field)
+        let path = arrayPath(scope, field)
         let indexIn = (store, items) =>
           store->Store.keysOf(path, ~length=items->Array.length)->Array.indexOf(itemKey)
         makeScope(

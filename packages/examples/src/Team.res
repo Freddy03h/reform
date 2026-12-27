@@ -8,7 +8,7 @@ module Form = {
       email => emails->Array.filter(other => other == email)->Array.length == 1,
       "Already in the list",
     )
-    [On(Emails, Rule.list(Rule.email->Rule.andThen(unique)))]
+    [On(Emails, Rule.array(Rule.email->Rule.andThen(unique)))]
   })
 }
 

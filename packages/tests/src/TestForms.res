@@ -32,7 +32,7 @@ module Parent = {
   let parse = rules(_ => [
     On(Title, Rule.nonEmpty->Rule.withError("title required")),
     On(Child, Rule.optional(Child.parse)),
-    On(Items, Rule.list(Child.parse)),
+    On(Items, Rule.array(Child.parse)),
   ])
 
   let empty = {title: "", subtitle: "", child: None, items: []}

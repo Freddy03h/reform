@@ -100,7 +100,7 @@ type t<'input, 'output> = 'input => result<'output, array<issue>>
 ```
 
 `path` is empty for an error on the value itself. `Rule.under(issues, segments)` moves errors deeper:
-only useful to write a rule that looks inside a value, as `Rule.list` does.
+only useful to write a rule that looks inside a value, as `Rule.array` does.
 
 ## Without the ppx
 
