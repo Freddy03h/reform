@@ -1,5 +1,12 @@
+// 1. The form
+
 module Form = {
-  module Lenses = %lenses(type state = {note: string})
+  module Lenses = %lenses(
+    type state = {
+      note: string,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
@@ -8,56 +15,74 @@ module Form = {
 
 let key = "reform-example-draft"
 
-// Any component of the form can watch the values: autosave needs no option of the library
+// 2. The submit
+
+let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
+  Server.save(output)
+  ->Promise.thenResolve(() => {
+    send(Saved)
+    Browser.Storage.remove(key)
+    form.resetForm(~values={note: ""})
+  })
+  ->ignore
+
+  None
+}
+
+// 3. The components
+
+// Any component of the form can watch the values: ReForm needs no option for that
 module Autosave = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let note = Form.useWatch(form, ({note}) => note)
-    let (kept, setKept) = React.useState(() => false)
+    let note = form->Form.useWatch(({note}) => note)
+    let (isKept, setKept) = React.useState(() => false)
 
+    // Finds the draft of the last visit
     React.useEffect0(() => {
       Browser.Storage.get(key)->Option.forEach(draft => form.handleChange(Note, draft))
       None
     })
 
+    // Keeps the note once the user stops typing
     React.useEffect1(() => {
       setKept(_ => false)
+
       let timer = setTimeout(() =>
         if form.getStatus().isDirty {
           Browser.Storage.set(key, note)
           setKept(_ => true)
         }
       , 500)
+
       Some(() => clearTimeout(timer))
     }, [note])
 
-    <p role="status"> {(kept ? "Draft kept in this browser" : "")->React.string} </p>
+    <p role="status"> {(isKept ? "Draft kept in this browser" : "")->React.string} </p>
   }
 }
 
 @react.component
 let make = () => {
-  let form = Form.use(~initialState={note: ""}, ~parse=Form.parse, ~onSubmit=({
-    output,
-    form,
-    send,
-  }) => {
-    let run = async () => {
-      await Server.save(output)
-      send(Saved)
-      Browser.Storage.remove(key)
-      form.resetForm(~values={note: ""})
-    }
-    run()->ignore
-    None
-  })
+  let form = Form.use(~initialState={note: ""}, ~parse=Form.parse, ~onSubmit)
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Form.Field field=Note render={Ui.textarea(~label="Note")} />
+      <Form.Field
+        field=Note
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Note"->React.string}
+            <textarea value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
       <Autosave />
-      <Ui.Submit label="Publish" />
+
+      <button type_="submit"> {"Publish"->React.string} </button>
     </form>
   </Form.Provider>
 }

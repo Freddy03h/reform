@@ -4,10 +4,10 @@ description: "Two submit buttons, with different rules."
 ---
 
 import * as Form from "examples/src/Article.res.mjs";
-import source from "examples/src/Article.res?source";
+import article from "examples/src/Article.res?source";
 import Example from "@site/src/components/Example";
 
 The button that was pressed is a value of the form. The rules can then read it: a draft only needs a
 title.
 
-<Example of={Form} source={source} name="Article" />
+<Example of={Form} files={{ "Article.res": article }} />

@@ -4,10 +4,10 @@ description: "Options that depend on another field."
 ---
 
 import * as Form from "examples/src/Location.res.mjs";
-import source from "examples/src/Location.res?source";
+import location from "examples/src/Location.res?source";
 import Example from "@site/src/components/Example";
 
 Changing the country empties the city in the same event. No effect, and no render where both do not
 match.
 
-<Example of={Form} source={source} name="Location" />
+<Example of={Form} files={{ "Location.res": location }} />

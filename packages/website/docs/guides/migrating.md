@@ -14,7 +14,8 @@ it. Expect to touch every form, with the compiler pointing at each place.
 | `~error="…"`, `~i18n` | `rule->Rule.withError("…")` |
 | `use(~schema, …)` | `use(~parse, …)` |
 | errors on change by default | on submit by default, see [Showing errors](./errors.md) |
-| `onSubmit` calls `raiseSubmitFailed`, returns `None` | `onSubmit` returns a promise of a `result` |
+| `onSubmit=({state, send, raiseSubmitFailed}) => …` | `onSubmit=({output, form, send}) => …`, still a side effect |
+| `raiseSubmitFailed(Some("…"))` | `send(Failed("…"))` |
 | `form.values`, `form.formState`, `form.isSubmitting` | `useWatch`, `useStatus` |
 | `form.setFieldValue`, `form.setValues` | `form.handleChange`, `form.resetForm(~values)` |
 | `form.handleChangeWithCallback(field, fn)` | `form.handleChange(field, fn(form.getValues().field))` |
@@ -24,7 +25,9 @@ it. Expect to touch every form, with the compiler pointing at each place.
 
 The two changes that need some thought:
 
-- **Submitting.** The form used to be told what happened. Now it waits for the promise: return
-  `Ok()` or an error, and remove the calls that changed the state of the form.
+- **Submitting.** `onSubmit` is still a side effect that may return a cancel function, and this
+  function is now called when the form leaves the page. It must end with `send(Saved)`,
+  `send(Refused(…))` or `send(Failed(…))`: the form stays `Submitting` until then. See
+  [Sending the form](./sending.md).
 - **Reading values.** The component that calls `use` no longer renders at every keystroke. Move what
   displays a value into a component of its own. See [Reading values](./rendering.md).

@@ -1,132 +1,123 @@
-module Card = {
-  module Lenses = %lenses(type state = {number: string, expiry: string})
-  include Lenses
-  include ReForm.Make(Lenses)
-
-  let empty = {number: "", expiry: ""}
-  let digits = number => number->String.replaceRegExp(/\D/g, "")
-  // "42424242" becomes "4242 4242" while typing
-  let spaced = number =>
-    number->digits->String.slice(~start=0, ~end=16)->String.replaceRegExp(/(\d{4})(?=\d)/g, "$1 ")
-
-  let parse = rules(_ => [
-    On(Number, Rule.ensure(number => number->digits->String.length == 16, "16 digits expected")),
-    On(Expiry, Rule.ensure(expiry => /^\d\d\/\d\d$/->RegExp.test(expiry), "MM/YY expected")),
-  ])
-}
-
-module Transfer = {
-  module Lenses = %lenses(type state = {iban: string})
-  include Lenses
-  include ReForm.Make(Lenses)
-
-  let empty = {iban: ""}
-  let parse = rules(_ => [On(Iban, Rule.nonEmpty)])
-}
-
-// Each case only holds its own fields: a card without a number cannot be sent as a transfer
-type method = Card(Card.state) | Transfer(Transfer.state) | OnDelivery
-
-module Form = {
-  module Lenses = %lenses(type state = {method: method})
-  include Lenses
-  include ReForm.Make(Lenses)
-
-  let method = method =>
-    switch method {
-    | Card(card) => Card.parse(card)->Result.map(card => Card(card))
-    | Transfer(transfer) => Transfer.parse(transfer)->Result.map(transfer => Transfer(transfer))
-    | OnDelivery => Ok(OnDelivery)
-    }
-  let parse = rules(_ => [On(Method, method)])
-
-  module NestedCard = {
-    let make = nestedCaseField(
-      Method,
-      ~get=method =>
-        switch method {
-        | Card(card) => Some(card)
-        | Transfer(_) | OnDelivery => None
-        },
-      ~set=card => Card(card),
-      Card.nested,
-    )
-  }
-  module NestedTransfer = {
-    let make = nestedCaseField(
-      Method,
-      ~get=method =>
-        switch method {
-        | Transfer(transfer) => Some(transfer)
-        | Card(_) | OnDelivery => None
-        },
-      ~set=transfer => Transfer(transfer),
-      Transfer.nested,
-    )
-  }
-}
-
-module Choice = {
+module Method = {
   @react.component
   let make = () => {
-    let {value, handleChange} = Form.useField(Method)
-    let radio = (label, checked, method) =>
+    let {value, handleChange} = PaymentForm.useField(Method)
+
+    let (isCard, isTransfer) = switch value {
+    | Card(_) => (true, false)
+    | Transfer(_) => (false, true)
+    | OnDelivery => (false, false)
+    }
+
+    <>
       <label className="checkbox">
-        <input type_="radio" name="method" checked onChange={_ => handleChange(method)} />
-        {label->React.string}
+        <input
+          type_="radio"
+          name="method"
+          checked={isCard}
+          onChange={_ => handleChange(Card(CardForm.empty))}
+        />
+        {"Card"->React.string}
       </label>
 
-    <div className="field">
-      {radio(
-        "Card",
-        switch value {
-        | Card(_) => true
-        | _ => false
-        },
-        Card(Card.empty),
-      )}
-      {radio(
-        "Bank transfer",
-        switch value {
-        | Transfer(_) => true
-        | _ => false
-        },
-        Transfer(Transfer.empty),
-      )}
-      {radio("On delivery", value == OnDelivery, OnDelivery)}
-    </div>
+      <label className="checkbox">
+        <input
+          type_="radio"
+          name="method"
+          checked={isTransfer}
+          onChange={_ => handleChange(Transfer(TransferForm.empty))}
+        />
+        {"Bank transfer"->React.string}
+      </label>
+
+      <label className="checkbox">
+        <input
+          type_="radio"
+          name="method"
+          checked={value == OnDelivery}
+          onChange={_ => handleChange(OnDelivery)}
+        />
+        {"On delivery"->React.string}
+      </label>
+    </>
   }
 }
+
+// "42424242" becomes "4242 4242" while typing
+let spaced = number =>
+  number
+  ->CardForm.digits
+  ->String.slice(~start=0, ~end=16)
+  ->String.replaceRegExp(/(\d{4})(?=\d)/g, "$1 ")
 
 @react.component
 let make = () => {
-  let form = Form.use(
-    ~initialState={method: Card(Card.empty)},
-    ~parse=Form.parse,
-    ~onSubmit=Form.promise(async payment => {
-      await Server.save(payment)
+  let form = PaymentForm.use(
+    ~initialState={method: Card(CardForm.empty)},
+    ~parse=PaymentForm.parse,
+    ~onSubmit=PaymentForm.promise(async values => {
+      await Server.save(values)
       Ok()
     }),
   )
 
-  <Form.Provider value=form>
+  <PaymentForm.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Choice />
-      <Form.NestedCard>
-        <Card.Field
+      <Method />
+
+      // Only the form of the chosen method is rendered
+      <PaymentForm.Card>
+        <CardForm.Field
           field=Number
-          render={field =>
-            Ui.text(~label="Card number")({
-              ...field,
-              handleChange: number => field.handleChange(Card.spaced(number)),
-            })}
+          render={({value, error, handleChange}) => <>
+            <label>
+              {"Card number"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event =>
+                  ReForm.Helpers.handleChange(number => handleChange(spaced(number)), event)}
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </>}
         />
-        <Card.Field field=Expiry render={Ui.text(~label="Expiry", ~placeholder="09/28")} />
-      </Form.NestedCard>
-      <Form.NestedTransfer>
-        <Transfer.Field field=Iban render={Ui.text(~label="IBAN")} />
-      </Form.NestedTransfer>
-      <Ui.Submit label="Pay" />
+
+        <CardForm.Field
+          field=Expiry
+          render={({value, error, handleChange}) => <>
+            <label>
+              {"Expiry"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+                placeholder="09/28"
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </>}
+        />
+      </PaymentForm.Card>
+
+      <PaymentForm.Transfer>
+        <TransferForm.Field
+          field=Iban
+          render={({value, error, handleChange}) => <>
+            <label>
+              {"IBAN"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </>}
+        />
+      </PaymentForm.Transfer>
+
+      <button type_="submit"> {"Pay"->React.string} </button>
     </form>
-  </Form.Provider>
+  </PaymentForm.Provider>
 }

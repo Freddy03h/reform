@@ -1,5 +1,12 @@
+// 1. The form
+
 module Form = {
-  module Lenses = %lenses(type state = {username: string})
+  module Lenses = %lenses(
+    type state = {
+      username: string,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
@@ -7,26 +14,37 @@ module Form = {
     name => /^[a-z0-9]{3,}$/i->RegExp.test(name),
     "3 letters or digits, or more",
   )
+
   let parse = rules(_ => [On(Username, shape)])
+
+  // Only the server knows
   let taken = issue(Username, "Already taken")
 }
+
+// 2. The components
 
 // Asks the server once the user stops typing
 module Availability = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let username = Form.useWatch(form, ({username}) => username)
+    let username = form->Form.useWatch(({username}) => username)
 
     React.useEffect1(() => {
       let isCurrent = ref(true)
-      let check = async () => {
-        let isTaken = await Server.isTaken(username)
-        if isTaken && isCurrent.contents {
-          form.addErrors([Form.taken])
-        }
-      }
-      let timer = setTimeout(() => check()->ignore, 300)
+
+      let timer = setTimeout(() =>
+        Server.isTaken(username)
+        ->Promise.thenResolve(
+          isTaken =>
+            if isTaken && isCurrent.contents {
+              form.addErrors([Form.taken])
+            },
+        )
+        ->ignore
+      , 300)
+
+      // The name changed: forget the previous question
       Some(
         () => {
           isCurrent := false
@@ -49,16 +67,33 @@ let make = () => {
       if await Server.isTaken(username) {
         Error([Form.taken])
       } else {
-        Ok(await Server.save({"username": username}))
+        await Server.save({"username": username})
+        Ok()
       }
     ),
   )
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Form.Field field=Username render={Ui.text(~label="Username", ~placeholder="ada")} />
+      <Form.Field
+        field=Username
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Username"->React.string}
+            <input
+              type_="text"
+              value
+              onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+              placeholder="ada"
+            />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
       <Availability />
-      <Ui.Submit label="Reserve" />
+
+      <button type_="submit"> {"Reserve"->React.string} </button>
     </form>
   </Form.Provider>
 }

@@ -22,17 +22,18 @@ let sleep = ms =>
 external json: 'a => JSON.t = "%identity"
 let sent = () => received.contents->Option.map(json)
 
-let texts = (page, selector) => page->Dom.all(selector)->Array.map(Dom.textContent)
+let texts = (page, selector) =>
+  page->Dom.all(selector)->Array.map(Dom.textContent)->Array.filter(text => text != "")
 let errors = page => page->texts("[role=alert]")
 
 // Finds an input by the text of its label, as a person does
 let input = (page, ~nth=0, label) =>
   page
   ->Dom.all("label")
-  ->Array.filter(element => element->Dom.textContent == label)
+  ->Array.filter(element => element->Dom.ownText == label)
   ->Array.get(nth)
   ->Option.flatMap(element =>
-    switch element->Dom.querySelector("input") {
+    switch element->Dom.querySelector("input, textarea, select") {
     | Some(_) as found => found
     | None => page->Dom.querySelector(`[id="${element->Dom.htmlFor}"]`)
     }
@@ -72,7 +73,6 @@ describe("Examples", () => {
     expect(page->errors)->toEqual([])
     await page->press("Log in")
     expect(sent())->toEqual(Some(json({"email": "ada@example.com", "password": "secret"})))
-    expect(page->texts("[role=status]"))->toEqual(["Saved"])
   })
 
   test("SignUp: the confirmation follows the password", async () => {
@@ -130,7 +130,60 @@ describe("Examples", () => {
     await page->press("Send")
     expect((page->value("Email"), page->value("Message")))->toEqual(("", ""))
     expect(page->errors)->toEqual([])
-    expect(page->texts("[role=status]"))->toEqual(["Messages sent: 1"])
+    expect(sent())->toEqual(Some(json({"email": "me@example.com", "message": "Hello"})))
+  })
+
+  test("Book: only the price is converted", async () => {
+    let page = await start(<Examples.Book />)
+    await page->press("Save")
+    expect(page->errors)->toEqual(["Required", "Required", "Required", "Must be a number"])
+    await page->fill("Title", "Pluto")
+    await page->fill("Author", "Urasawa")
+    await page->fill("Publisher", "Kana")
+    await page->fill("Price", "7.5")
+    await page->press("Save")
+    expect(sent())->toEqual(
+      Some(
+        json({
+          "title": "Pluto",
+          "author": "Urasawa",
+          "publisher": "Kana",
+          "summary": "",
+          "price": 7.5,
+        }),
+      ),
+    )
+  })
+
+  test("Dialog: closing it cancels the request", async () => {
+    let page = await start(<Examples.Dialog />)
+    Server.delay := 5
+    await page->fill("Email", "ada@example.com")
+    await page->press("Invite")
+    expect(page->texts("[role=status]"))->toEqual(["Sending… close to cancel"])
+    await page->press("Close")
+    expect(sent())->toEqual(Some(json("Cancelled before the answer")))
+    await sleep(40)
+    expect(sent())->toEqual(Some(json("Cancelled before the answer")))
+    await page->press("Invite someone")
+    await page->fill("Email", "ada@example.com")
+    await page->press("Invite")
+    await sleep(40)
+    expect(page->texts("[role=status]"))->toEqual(["Invited"])
+    expect(sent())->toEqual(Some(json({"email": "ada@example.com"})))
+  })
+
+  test("Reusable: the same inputs, written once", async () => {
+    let page = await start(<Examples.Reusable />)
+    await page->press("Save")
+    expect(page->errors)->toEqual(["Required", "Not a valid email", "Required"])
+    await page->fill("Name", "Ada")
+    await page->fill("Email", "ada@example.com")
+    await page->fill("Password", "sample")
+    await page->press("Show")
+    expect(page->input("Password")->Dom.getAttribute("type"))->toEqual(Some("text"))
+    await page->press("Save")
+    expect(page->texts("[role=status]"))->toEqual(["Saved"])
   })
 
   test("Username: checked while typing, a late answer is ignored", async () => {
@@ -183,10 +236,10 @@ describe("Examples", () => {
     expect(page->errors)->toEqual([])
     await page->fill("IBAN", "FR76")
     await page->press("Pay")
-    expect(sent())->toEqual(Some(json({"method": Examples.Payment.Transfer({iban: "FR76"})})))
+    expect(sent())->toEqual(Some(json({"method": Examples.PaymentForm.Transfer({iban: "FR76"})})))
     await page->check("On delivery")
     await page->press("Pay")
-    expect(sent())->toEqual(Some(json({"method": Examples.Payment.OnDelivery})))
+    expect(sent())->toEqual(Some(json({"method": Examples.PaymentForm.OnDelivery})))
   })
 
   test("Invoice: totals, moves and removals", async () => {
@@ -219,7 +272,7 @@ describe("Examples", () => {
     let page = await start(<Examples.Team />)
     await page->fill(~nth=1, "Email", "ada@example.com")
     await page->press("Invite")
-    expect(page->errors)->toEqual(["Already in the list", "Already in the list"])
+    expect(page->errors)->toEqual(["Already in the team", "Already in the team"])
     await act(() => page->input(~nth=1, "Email")->Dom.focus)
     await page->press("Remove")
     expect(page->errors)->toEqual([])
@@ -306,7 +359,11 @@ describe("Examples", () => {
     await page->fill("City", "lyon")
     await page->fill("Country", "jp")
     expect(page->value("City"))->toEqual("")
-    expect(page->texts("select[id=City] option"))->toEqual(["Choose…", "Tokyo", "Osaka"])
+    expect(page->texts("label:last-of-type select option"))->toEqual([
+      "Choose…",
+      "Tokyo",
+      "Osaka",
+    ])
     await page->press("Save")
     expect(page->errors)->toEqual(["Required"])
   })

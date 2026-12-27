@@ -13,8 +13,7 @@ Creates a form for a type of values. `Lenses` is the module written by `%lenses`
 let use: (
   ~initialState: state,
   ~parse: Rule.t<state, 'output>,
-  ~onSubmit: 'output => promise<result<'response, array<Rule.issue>>>,
-  ~onSuccess: (api, 'response) => unit=?,
+  ~onSubmit: submission<'output> => option<unit => unit>,
   ~onSubmitFail: api => unit=?,
   ~validationStrategy: OnDemand | OnChange=?,
 ) => api
@@ -22,6 +21,24 @@ let use: (
 
 Creates the state of the form. The component does not render again when it changes. The functions may
 change on every render: the latest ones are used. `initialState` is only read once.
+
+### `submission`
+
+What `onSubmit` receives. It returns the function that cancels the work, or `None`.
+
+```rescript nocheck
+type submission<'output> = {
+  output: 'output,
+  form: api,
+  send: ReForm.answer => unit,
+}
+
+// In ReForm
+type answer = Saved | Refused(array<Rule.issue>) | Failed(string)
+```
+
+`promise(save)` makes an `onSubmit` from a function that returns
+`promise<result<unit, array<Rule.issue>>>`. See [Sending the form](./guides/sending.md).
 
 ### `api`
 
@@ -48,7 +65,7 @@ In a nested form, it reads and writes the nested values.
 | `resetForm()` | back to the last saved values |
 | `resetForm(~values)` | starts again from other values, which count as saved |
 
-To reorder a list, give the new array to `handleChange`: the items keep their keys.
+To reorder an array, give the new array to `handleChange`: the items keep their keys.
 
 ### Hooks and components
 
@@ -59,14 +76,14 @@ To reorder a list, give the new array to `handleChange`: the items keep their ke
 | `useField(field)` | value, error and functions of a field |
 | `useWatch(form, select)` | a part of the values, renders again when it changes |
 | `useFormExn()` | the `api` of the closest form of this type |
-| `useItemKeys(field)` | React keys for a list of plain values |
+| `useItemKeys(field)` | React keys for an array of plain values |
 
 ### Rules
 
 | | |
 | --- | --- |
 | `rules(values => [On(field, rule), …])` | a rule for the whole form that returns the values unchanged |
-| `parser((values, {check}) => …)` | a rule for the whole form that builds something else |
+| `parser((values, {check, rules}) => …)` | a rule for the whole form that builds something else |
 | `issue(field, message)` | an error on a field |
 
 ### Nested forms
@@ -89,7 +106,7 @@ Each function returns a component. Call them once, at the top level of a module.
 | `useErrors()` | visible errors, in any form |
 | `Rule` | [the rules](./guides/rules.md#rules-that-come-with-reform), also available as `Form.Rule` |
 | `Helpers.handleChange(fn, event)` | gives the text of an input event to `fn` |
-| `fieldInterface<'value>` | what a [field gives to an input](./guides/inputs.mdx) |
+| `fieldInterface<'value>` | what a [field gives to an input](./guides/components.mdx) |
 
 ## `ReForm.Rule`
 

@@ -1,47 +1,83 @@
-type line = {label: string, quantity: int, price: float}
-type invoice = {customer: string, lines: array<line>}
-
 module Line = {
-  module Lenses = %lenses(type state = {label: string, quantity: string, price: string})
-  include Lenses
-  include ReForm.Make(Lenses)
+  @react.component
+  let make = (~index) => {
+    let form = InvoiceForm.useFormExn()
 
-  let empty = {label: "", quantity: "1", price: ""}
-
-  let parse = parser((_, {check}) =>
-    switch (check(Label, Rule.nonEmpty), check(Quantity, Rule.int), check(Price, Rule.float)) {
-    | (Some(label), Some(quantity), Some(price)) => Some(({label, quantity, price}: line))
-    | _ => None
+    let moveUp = () => {
+      let lines = form.getValues().lines
+      let line = lines->Array.getUnsafe(index)
+      let others = lines->Array.filterWithIndex((_, i) => i != index)
+      form.handleChange(Lines, others->Array.toSpliced(~start=index - 1, ~remove=0, ~insert=[line]))
     }
-  )
 
-  // An unfinished line counts for nothing
-  let amount = ({quantity, price}) =>
-    switch (Rule.int(quantity), Rule.float(price)) {
-    | (Ok(quantity), Ok(price)) => quantity->Int.toFloat *. price
-    | _ => 0.
-    }
-}
+    <div className="row">
+      <LineForm.Field
+        field=Label
+        render={({value, error, handleChange}) =>
+          <div>
+            <label>
+              {"Item"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </div>}
+      />
 
-module Form = {
-  module Lenses = %lenses(type state = {customer: string, lines: array<Line.state>})
-  include Lenses
-  include ReForm.Make(Lenses)
+      <LineForm.Field
+        field=Quantity
+        render={({value, error, handleChange}) =>
+          <div>
+            <label>
+              {"Quantity"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </div>}
+      />
 
-  let someLines = Rule.ensure(lines => lines->Array.length > 0, "Add at least one line")
+      <LineForm.Field
+        field=Price
+        render={({value, error, handleChange}) =>
+          <div>
+            <label>
+              {"Price"->React.string}
+              <input
+                type_="text"
+                value
+                onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+              />
+            </label>
+            <p role="alert"> {error->Option.getOr("")->React.string} </p>
+          </div>}
+      />
 
-  let parse = parser((_, {check}) =>
-    switch (
-      check(Customer, Rule.nonEmpty),
-      check(Lines, someLines->Rule.andThen(Rule.array(Line.parse))),
-    ) {
-    | (Some(customer), Some(lines)) => Some(({customer, lines}: invoice))
-    | _ => None
-    }
-  )
+      <button
+        type_="button"
+        className="secondary"
+        ariaLabel="Move up"
+        disabled={index == 0}
+        onClick={_ => moveUp()}
+      >
+        {"↑"->React.string}
+      </button>
 
-  module NestedLines = {
-    let make = nestedArrayField(Lines, Line.nested)
+      <button
+        type_="button"
+        className="secondary"
+        ariaLabel="Remove"
+        onClick={_ => form.arrayRemoveByIndex(Lines, index)}
+      >
+        {"×"->React.string}
+      </button>
+    </div>
   }
 }
 
@@ -49,76 +85,65 @@ module Form = {
 module Total = {
   @react.component
   let make = () => {
+    let form = InvoiceForm.useFormExn()
+
     let total =
-      Form.useFormExn()->Form.useWatch(({lines}) =>
-        lines->Array.reduce(0., (total, line) => total +. Line.amount(line))
+      form->InvoiceForm.useWatch(({lines}) =>
+        lines->Array.reduce(0., (total, line) => total +. LineForm.amount(line))
       )
+
     <output> {`Total: ${total->Float.toFixed(~digits=2)}`->React.string} </output>
-  }
-}
-
-module Lines = {
-  @react.component
-  let make = () => {
-    let form = Form.useFormExn()
-
-    let moveUp = index => {
-      let lines = form.getValues().lines->Array.copy
-      let moved = lines->Array.getUnsafe(index)
-      lines->Array.set(index, lines->Array.getUnsafe(index - 1))
-      lines->Array.set(index - 1, moved)
-      form.handleChange(Lines, lines)
-    }
-
-    <>
-      <Form.NestedLines>
-        {(~index) =>
-          <div className="row">
-            <Line.Field field=Label render={Ui.text(~label="Item")} />
-            <Line.Field field=Quantity render={Ui.text(~label="Quantity")} />
-            <Line.Field field=Price render={Ui.text(~label="Price")} />
-            <Ui.Button label="Move up" disabled={index == 0} onClick={() => moveUp(index)}>
-              {"↑"->React.string}
-            </Ui.Button>
-            <Ui.Button label="Remove" onClick={() => form.arrayRemoveByIndex(Lines, index)}>
-              {"×"->React.string}
-            </Ui.Button>
-          </div>}
-      </Form.NestedLines>
-      <Form.Field
-        field=Lines
-        render={({error}) =>
-          error->Option.mapOr(React.null, error =>
-            <p className="field-error" role="alert"> {error->React.string} </p>
-          )}
-      />
-      <Ui.Button onClick={() => form.arrayPush(Lines, Line.empty)}>
-        {"Add a line"->React.string}
-      </Ui.Button>
-    </>
   }
 }
 
 @react.component
 let make = () => {
-  let form = Form.use(
+  let form = InvoiceForm.use(
     ~initialState={
       customer: "",
-      lines: [{label: "Notebook", quantity: "2", price: "4.50"}, Line.empty],
+      lines: [{label: "Notebook", quantity: "2", price: "4.50"}, LineForm.empty],
     },
-    ~parse=Form.parse,
-    ~onSubmit=Form.promise(async (invoice: invoice) => {
+    ~parse=InvoiceForm.parse,
+    ~onSubmit=InvoiceForm.promise(async (invoice: InvoiceForm.invoice) => {
       await Server.save(invoice)
       Ok()
     }),
   )
 
-  <Form.Provider value=form>
+  <InvoiceForm.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Form.Field field=Customer render={Ui.text(~label="Customer")} />
-      <Lines />
+      <InvoiceForm.Field
+        field=Customer
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Customer"->React.string}
+            <input
+              type_="text"
+              value
+              onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+            />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      <InvoiceForm.Lines> {(~index) => <Line index />} </InvoiceForm.Lines>
+
+      // The error of the array itself, when it is empty
+      <InvoiceForm.Field
+        field=Lines
+        render={({error}) => <p role="alert"> {error->Option.getOr("")->React.string} </p>}
+      />
+
+      <button
+        type_="button" className="secondary" onClick={_ => form.arrayPush(Lines, LineForm.empty)}
+      >
+        {"Add a line"->React.string}
+      </button>
+
       <Total />
-      <Ui.Submit label="Send the invoice" />
+
+      <button type_="submit"> {"Send the invoice"->React.string} </button>
     </form>
-  </Form.Provider>
+  </InvoiceForm.Provider>
 }

@@ -18,6 +18,10 @@ module Dom = {
   @get external htmlFor: element => string = "htmlFor"
   @send @return(nullable)
   external getAttribute: (element, string) => option<string> = "getAttribute"
+  // Text of an element, without the one of the elements inside it
+  let ownText: element => string = %raw(`element =>
+    Array.from(element.childNodes).filter(node => node.nodeType === 3).map(node => node.data).join("")
+  `)
   external asReactRoot: element => domElement = "%identity"
 
   // jsdom has no file picker

@@ -1,15 +1,15 @@
 ---
 title: Invite a team
-description: "A list of plain strings."
+description: "An array of plain strings."
 ---
 
 import * as Form from "examples/src/Team.res.mjs";
-import source from "examples/src/Team.res?source";
+import team from "examples/src/Team.res?source";
 import Example from "@site/src/components/Example";
 
 There is no nested form for a string. `EmailsAtExn(index)` is the field of an item, and `useItemKeys`
 gives the keys that keep the focus in place when a line is removed.
 
-The rule reads the whole list to refuse duplicates.
+The rule reads the whole array to refuse duplicates.
 
-<Example of={Form} source={source} name="Team" />
+<Example of={Form} files={{ "Team.res": team }} />

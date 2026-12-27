@@ -4,10 +4,10 @@ description: "A file, with its type and size."
 ---
 
 import * as Form from "examples/src/Upload.res.mjs";
-import source from "examples/src/Upload.res?source";
+import upload from "examples/src/Upload.res?source";
 import Example from "@site/src/components/Example";
 
 A file is a value like any other. `Rule.required` turns `option<File.t>` into `File.t`: what is sent
 always has a picture.
 
-<Example of={Form} source={source} name="Upload" />
+<Example of={Form} files={{ "Upload.res": upload }} />

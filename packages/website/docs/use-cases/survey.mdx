@@ -1,12 +1,25 @@
 ---
 title: Survey
-description: "Lists inside a list."
+description: "Arrays inside an array."
 ---
 
 import * as Form from "examples/src/Survey.res.mjs";
-import source from "examples/src/Survey.res?source";
+import questionForm from "examples/src/QuestionForm.res?source";
+import questionFields from "examples/src/QuestionFields.res?source";
+import surveyForm from "examples/src/SurveyForm.res?source";
+import survey from "examples/src/Survey.res?source";
 import Example from "@site/src/components/Example";
 
-A question holds choices, a survey holds questions. Each level only deals with its own list.
+A question holds choices, a survey holds questions. Each level only deals with its own array.
 
-<Example of={Form} source={source} name="Survey" />
+This form is [split into files](../guides/splitting.md): one for each form, and the components apart.
+
+<Example
+  of={Form}
+  files={{
+    "QuestionForm.res": questionForm,
+    "QuestionFields.res": questionFields,
+    "SurveyForm.res": surveyForm,
+    "Survey.res": survey,
+  }}
+/>

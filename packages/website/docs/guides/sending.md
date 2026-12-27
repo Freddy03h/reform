@@ -3,12 +3,17 @@ title: Sending the form
 description: "Submit, wait for the server, show what it refused, and what to do next."
 ---
 
-`onSubmit` receives what `parse` built, and returns a promise. The form is `Submitting` until it
-answers, and ignores further submits: a double click sends once.
+`onSubmit` is a side effect, in the sense of
+[ReScript React Update](https://github.com/bloodyowl/rescript-react-update): a function that starts
+some work, answers later by sending something, and may return a function that cancels the work.
 
-## When the server refuses
+It only runs when `parse` accepts the values, and receives:
 
-The answer uses the same errors as the rules.
+| | |
+| --- | --- |
+| `output` | what `parse` built |
+| `send` | ends the submit |
+| `form` | the form, to go on with it |
 
 ```rescript
 module Form = {
@@ -17,23 +22,74 @@ module Form = {
   include ReForm.Make(Lenses)
 }
 
-type response = Created | EmailTaken | Overloaded
+let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
+  // Starts the work
+  let request = Api.post("/messages", output, ~onDone=response =>
+    switch response {
+    | Created =>
+      send(Saved)
+      form.resetForm(~values={email: "", message: ""})
 
-let answer = response =>
-  switch response {
-  | Created => Ok()
-  // On a field
-  | EmailTaken => Error([Form.issue(Email, "Already used")])
-  // On the whole form
-  | Overloaded => ReForm.Rule.error("Try again in a minute")
-  }
+    // An error on a field
+    | EmailTaken => send(Refused([Form.issue(Email, "Already used")]))
+
+    // An error on the whole form
+    | Overloaded => send(Failed("Try again in a minute"))
+    }
+  )
+
+  // Cancels it
+  Some(() => request->Api.cancel)
+}
 ```
 
-The error of a field is shown with it, and goes away when the field changes. It never prevents from
-sending again: only the server can tell whether it still holds.
+The form is `Submitting` until `send`, and ignores further submits: a double click sends once.
 
-If the promise is rejected, the form becomes `SubmitFailed(None)` and the exception goes to the
-console.
+Written directly inside `Form.use(~onSubmit=…)`, the function needs no annotation.
+
+## How it ends
+
+| | |
+| --- | --- |
+| `send(Saved)` | the values become the saved ones, and the form is `Valid` |
+| `send(Refused([Form.issue(field, "…")]))` | shows errors on their fields |
+| `send(Failed("…"))` | an error on the whole form, found in its [status](#status) |
+
+What comes next is written right after `send`: empty the form with `form.resetForm(~values)`, close a
+dialog, go to another page. Without `~values`, `resetForm()` goes back to the last saved values.
+
+The error of a field goes away when the field changes. It never prevents from sending again: only the
+server can tell whether it still holds.
+
+## Cancelling
+
+ReForm calls the function you returned when the form is reset, or leaves the page before the answer.
+Return `None` when there is nothing to cancel. Either way, an answer that comes too late is ignored.
+
+See it at work in [Cancel a submit](../use-cases/dialog.mdx).
+
+## With a promise
+
+Most forms only save, with a function that returns a promise. `Form.promise` writes the side effect
+for them:
+
+```rescript nocheck
+~onSubmit=Form.promise(async (values: Form.state) => {
+  switch await Api.save(values) {
+  | Created => Ok()
+  | EmailTaken => Error([Form.issue(Email, "Already used")])
+  }
+})
+```
+
+`Ok()` sends `Saved`, `Error` sends `Refused`. A rejected promise makes the form
+`SubmitFailed(None)`, and the exception goes to the console.
+
+The type of the values is only needed when you read their fields. Without it, the compiler does not
+know the record yet.
+
+As soon as something has to be cancelled, or done with the form afterwards, write the side effect
+itself.
 
 ## Status
 
@@ -45,6 +101,7 @@ module Submit = {
   @react.component
   let make = () => {
     let {formState} = ReForm.useStatus()
+
     <button type_="submit" disabled={formState == Submitting}> {"Save"->React.string} </button>
   }
 }
@@ -63,25 +120,10 @@ module Submit = {
 makes it `false`. [Edit a profile](../use-cases/profile.mdx) uses it to warn before leaving the
 page.
 
-## Once it is saved
+## When a rule refuses
 
-`onSuccess` receives the form and what `Ok` holds:
-
-```rescript nocheck
-// Empty the form
-~onSuccess=(form, _) => form.resetForm(~values=empty)
-
-// Go on with what the server returned
-~onSuccess=(form, saved) => form.resetForm(~values=saved)
-
-// Leave
-~onSuccess=(_, ()) => closeDialog()
-```
-
-Without `~values`, `resetForm()` goes back to the last saved values.
-
-`onSubmitFail` receives the form when a rule refuses the input, for instance to focus the first
-error.
+`onSubmit` does not run. `~onSubmitFail` receives the form instead, for instance to
+[focus the first error](../use-cases/accessible.mdx).
 
 ## Outside of a submit
 

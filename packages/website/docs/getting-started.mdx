@@ -4,7 +4,7 @@ description: "Install ReForm and write a first form."
 ---
 
 import * as Login from "examples/src/Login.res.mjs";
-import source from "examples/src/Login.res?source";
+import login from "examples/src/Login.res?source";
 import Example from "@site/src/components/Example";
 
 ## Install
@@ -31,58 +31,47 @@ it. ReForm works without it if you prefer to [write them yourself](./api.md#with
 
 ## Describe the form
 
+A form has two parts. The first one has nothing to do with React: it says what the user types, and
+what makes it valid.
+
 ```rescript
 module Form = {
-  module Lenses = %lenses(type state = {email: string, password: string})
+  // What the user types
+  module Lenses = %lenses(
+    type state = {
+      email: string,
+      password: string,
+    }
+  )
+
+  // Adds what a form needs: `use`, `Provider`, `Field`, `rules`…
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = rules(_ => [On(Email, Rule.email), On(Password, Rule.nonEmpty)])
+  // What makes it valid
+  let parse = rules(_ => [
+    On(Email, Rule.email),
+    On(Password, Rule.nonEmpty),
+  ])
 }
 ```
 
-`state` is what the user types. `parse` turns it into what you send, or explains what is wrong.
-Here nothing is converted, so a list of `rules` is enough. `On(Email, …)` only accepts a rule made
-for the type of `email`.
+`On(Email, …)` only accepts a rule made for the type of `email`. `parse` can also turn the values into
+something else, such as a string into a number: see [Rules and conversions](./guides/rules.md).
 
-## Use it
+## Use it in a component
 
-```rescript
-@react.component
-let make = (~logIn: Form.state => promise<unit>) => {
-  let form = Form.use(
-    ~initialState={email: "", password: ""},
-    ~parse=Form.parse,
-    ~onSubmit=async values => {
-      await logIn(values)
-      Ok()
-    },
-  )
+The second part is a React component. It creates the form, gives it to its fields, and says what to do
+once the values are valid.
 
-  <Form.Provider value=form>
-    <form onSubmit=form.onSubmit>
-      <Form.Field
-        field=Email
-        render={({value, handleChange, error}) => <>
-          <input
-            value onChange={event => handleChange((event->ReactEvent.Form.target)["value"])}
-          />
-          {error->Option.mapOr(React.null, React.string)}
-        </>}
-      />
-      <button type_="submit"> {"Log in"->React.string} </button>
-    </form>
-  </Form.Provider>
-}
-```
+<Example of={Login} files={{ "Login.res": login }} />
 
-`onSubmit` only runs when `parse` accepts the values. It answers `Ok()` once everything is saved,
-or [an error](./guides/sending.md#when-the-server-refuses).
+- `Form.use` creates the form. `onSubmit` only runs when `parse` accepts the values. `Form.promise`
+  is there for functions that return a promise: `Ok()` means saved. There is
+  [more to do with a submit](./guides/sending.md).
+- `Form.Provider` gives the form to every component inside it.
+- `Form.Field` gives the value of one field, its error, and the function that changes it. What you
+  render with them is up to you.
 
-## Write your inputs once
-
-What `render` receives never depends on the form, so one input component fits every form. With the
-[inputs shared by these examples](./guides/inputs.mdx), the same form becomes this. Try it, starting
-with an empty submit.
-
-<Example of={Login} source={source} name="Login" />
+ReForm has no component for inputs. The examples of this site repeat plain HTML so that nothing is
+hidden; your application would rather have [its own components](./guides/components.mdx).

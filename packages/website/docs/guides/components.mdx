@@ -1,0 +1,77 @@
+---
+title: Reusable components
+description: "Write your inputs and your submit button once, and use them in every form."
+---
+
+import * as Reusable from "examples/src/Reusable.res.mjs";
+import reusable from "examples/src/Reusable.res?source";
+import fields from "examples/src/Fields.res?source";
+import Example from "@site/src/components/Example";
+
+ReForm has no component for inputs: it cannot guess your markup, nor your design. The use cases repeat
+their HTML, so that each one can be read alone. In an application, write yours once.
+
+It works because what a field gives depends on the type of its value, never on the form:
+
+```rescript
+type fieldInterface<'value> = {
+  // Unique in the form
+  name: string,
+  value: 'value,
+  // Only when it has to be shown
+  error: option<string>,
+  handleChange: 'value => unit,
+  // Shows the error of this field now
+  validate: unit => unit,
+}
+```
+
+## A function for `render`
+
+`render` takes a function from this record to an element. Return one from a function of your own:
+
+```rescript
+let text = (~label) => ({name, value, error, handleChange}: ReForm.fieldInterface<string>) => <>
+  <label htmlFor=name> {label->React.string} </label>
+
+  <input
+    id=name value onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+  />
+
+  <p role="alert"> {error->Option.getOr("")->React.string} </p>
+</>
+```
+
+```rescript nocheck
+<Form.Field field=Email render={text(~label="Email")} />
+```
+
+`name` stays the same when the items of an array move. Use it for the `id` that ties a label and an
+error to an input. If the same form appears twice on a page, add a prefix of your own.
+
+## A component
+
+An input that needs hooks must be a component. Give it the field as a prop:
+
+```rescript nocheck
+<Form.Field field=Password render={field => <PasswordInput field label="Password" />} />
+```
+
+`handleChange` takes a value, not an event, so a date picker, a slider or a native input of React
+Native work the same way. See [Custom inputs](../use-cases/recipe.mdx).
+
+## A submit button
+
+`ReForm.useStatus()` reads the status of the form around it, whichever it is. One button is enough for
+every form, with what it shows while sending and after a failure.
+
+## A group of fields
+
+An address that appears in several forms is a [nested form](./nested.md). Its values, its rules and its
+inputs are then reused together.
+
+## All together
+
+`Fields.res` belongs to this example, not to ReForm. Copy it and change it as you like.
+
+<Example of={Reusable} files={{ "Fields.res": fields, "Reusable.res": reusable }} />

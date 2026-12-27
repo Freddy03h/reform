@@ -4,10 +4,10 @@ description: "Check one step at a time."
 ---
 
 import * as Form from "examples/src/Wizard.res.mjs";
-import source from "examples/src/Wizard.res?source";
+import wizard from "examples/src/Wizard.res?source";
 import Example from "@site/src/components/Example";
 
 There is one form for all the steps, and each step shows some of its fields. "Next" only checks those,
 so the next step does not open full of errors.
 
-<Example of={Form} source={source} name="Wizard" />
+<Example of={Form} files={{ "Wizard.res": wizard }} />

@@ -1,9 +1,19 @@
+// 1. The form: nothing to refuse, and nothing to send
+
 module Form = {
-  module Lenses = %lenses(type state = {query: string, inStock: bool})
+  module Lenses = %lenses(
+    type state = {
+      query: string,
+      inStock: bool,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
   let empty = {query: "", inStock: false}
+
+  let parse = rules(_ => [])
 }
 
 let books = [
@@ -14,35 +24,44 @@ let books = [
   ("Pluto", true),
 ]
 
-let read = () => {
+// 2. From the address of the page to the values, and back
+
+let read = (): Form.state => {
   let params = Browser.Params.make(Browser.search)
-  let query = params->Browser.Params.get("query")->Option.getOr("")
-  ({query, inStock: params->Browser.Params.get("stock") == Some("1")}: Form.state)
+
+  {
+    query: params->Browser.Params.get("query")->Option.getOr(""),
+    inStock: params->Browser.Params.get("stock") == Some("1"),
+  }
 }
 
 let write = ({query, inStock}: Form.state) => {
   let params = dict{}
+
   if query != "" {
     params->Dict.set("query", query)
   }
   if inStock {
     params->Dict.set("stock", "1")
   }
+
   let search = params->Browser.Params.fromDict->Browser.Params.toString
   Browser.replaceState(search == "" ? Browser.pathname : `?${search}`)
 }
 
-// Nothing is ever sent: the results follow the values
+// 3. The components
+
 module Results = {
   @react.component
   let make = () => {
     let form = Form.useFormExn()
-    let filters = Form.useWatch(form, values => values)
+    let filters = form->Form.useWatch(values => values)
 
     React.useEffect0(() => {
       form.resetForm(~values=read())
       None
     })
+
     React.useEffect1(() => {
       if form.getStatus().isDirty {
         write(filters)
@@ -50,11 +69,11 @@ module Results = {
       None
     }, [filters])
 
-    let found =
-      books->Array.filter(((title, isInStock)) =>
-        title->String.toLowerCase->String.includes(filters.query->String.toLowerCase) &&
-          (isInStock || !filters.inStock)
-      )
+    let found = books->Array.filter(((title, isInStock)) => {
+      let matches = title->String.toLowerCase->String.includes(filters.query->String.toLowerCase)
+      matches && (isInStock || !filters.inStock)
+    })
+
     <ul>
       {found->Array.map(((title, _)) => <li key=title> {title->React.string} </li>)->React.array}
     </ul>
@@ -65,14 +84,34 @@ module Results = {
 let make = () => {
   let form = Form.use(
     ~initialState=Form.empty,
-    ~parse=values => Ok(values),
+    ~parse=Form.parse,
     ~onSubmit=Form.promise(async _ => Ok()),
   )
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit role="search">
-      <Form.Field field=Query render={Ui.text(~label="Title", ~type_="search")} />
-      <Form.Field field=InStock render={Ui.checkbox(~label="In stock")} />
+      <Form.Field
+        field=Query
+        render={({value, handleChange}) =>
+          <label>
+            {"Title"->React.string}
+            <input
+              type_="search"
+              value
+              onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+            />
+          </label>}
+      />
+
+      <Form.Field
+        field=InStock
+        render={({value, handleChange}) =>
+          <label className="checkbox">
+            <input type_="checkbox" checked=value onChange={_ => handleChange(!value)} />
+            {"In stock"->React.string}
+          </label>}
+      />
+
       <Results />
     </form>
   </Form.Provider>

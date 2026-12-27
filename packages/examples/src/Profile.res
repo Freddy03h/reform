@@ -1,22 +1,43 @@
+// 1. The form
+
 module Form = {
-  module Lenses = %lenses(type state = {name: string, bio: string})
+  module Lenses = %lenses(
+    type state = {
+      name: string,
+      bio: string,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
   let parse = rules(_ => [On(Name, Rule.nonEmpty)])
 }
 
-// The server trims the text: the form goes on with what it answers
-let save = async ({name, bio}: Form.state) => {
-  let saved: Form.state = {name: name->String.trim, bio: bio->String.trim}
-  await Server.save(saved)
-  saved
+// 2. The submit: goes on with what the server saved
+
+let onSubmit = ({output, form, send}: Form.submission<Form.state>) => {
+  let trimmed: Form.state = {name: output.name->String.trim, bio: output.bio->String.trim}
+
+  Server.save(trimmed)
+  ->Promise.thenResolve(() => {
+    send(Saved)
+    form.resetForm(~values=trimmed)
+  })
+  ->ignore
+
+  None
 }
 
-module LeaveGuard = {
+// 3. The components
+
+module UnsavedChanges = {
   @react.component
   let make = () => {
+    let form = Form.useFormExn()
     let {isDirty} = ReForm.useStatus()
+
+    // Asks for a confirmation before closing the tab
     React.useEffect1(() =>
       if isDirty {
         Browser.onWindow("beforeunload", Browser.preventDefault)
@@ -25,40 +46,55 @@ module LeaveGuard = {
         None
       }
     , [isDirty])
-    isDirty ? <p role="status"> {"Unsaved changes"->React.string} </p> : React.null
-  }
-}
 
-module Cancel = {
-  @react.component
-  let make = () => {
-    let form = Form.useFormExn()
-    let {isDirty} = ReForm.useStatus()
-    <Ui.Button disabled={!isDirty} onClick={() => form.resetForm()}>
-      {"Cancel my changes"->React.string}
-    </Ui.Button>
+    <>
+      <p role="status"> {(isDirty ? "Unsaved changes" : "")->React.string} </p>
+
+      // Without values, `resetForm` goes back to the last saved ones
+      <button
+        type_="button" className="secondary" disabled={!isDirty} onClick={_ => form.resetForm()}
+      >
+        {"Cancel my changes"->React.string}
+      </button>
+    </>
   }
 }
 
 @react.component
 let make = (~user: Form.state={name: "Ada", bio: "First programmer"}) => {
-  let form = Form.use(~initialState=user, ~parse=Form.parse, ~onSubmit=({output, form, send}) => {
-    let run = async () => {
-      let saved = await save(output)
-      send(Saved)
-      form.resetForm(~values=saved)
-    }
-    run()->ignore
-    None
-  })
+  let form = Form.use(~initialState=user, ~parse=Form.parse, ~onSubmit)
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Form.Field field=Name render={Ui.text(~label="Name")} />
-      <Form.Field field=Bio render={Ui.textarea(~label="Bio")} />
-      <LeaveGuard />
-      <Cancel />
-      <Ui.Submit />
+      <Form.Field
+        field=Name
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Name"->React.string}
+            <input
+              type_="text"
+              value
+              onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+            />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      <Form.Field
+        field=Bio
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Bio"->React.string}
+            <textarea value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      <UnsavedChanges />
+
+      <button type_="submit"> {"Save"->React.string} </button>
     </form>
   </Form.Provider>
 }

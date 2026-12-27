@@ -4,10 +4,10 @@ description: "Focus the first error, list the others."
 ---
 
 import * as Form from "examples/src/Accessible.res.mjs";
-import source from "examples/src/Accessible.res?source";
+import accessible from "examples/src/Accessible.res?source";
 import Example from "@site/src/components/Example";
 
 A failed submit moves the focus to the first invalid field. The error is read with the field, thanks to
 `aria-describedby`, and the list gives access to every other one.
 
-<Example of={Form} source={source} name="Accessible" />
+<Example of={Form} files={{ "Accessible.res": accessible }} />

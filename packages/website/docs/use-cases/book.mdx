@@ -1,0 +1,13 @@
+---
+title: Convert one field
+description: "Five fields, and only one that is not a string for the server."
+---
+
+import * as Form from "examples/src/Book.res.mjs";
+import book from "examples/src/Book.res?source";
+import Example from "@site/src/components/Example";
+
+The first four fields are sent as they were typed, so `rules` is enough for them. Only the price goes
+through `check`, and joins the values in a pair.
+
+<Example of={Form} files={{ "Book.res": book }} />

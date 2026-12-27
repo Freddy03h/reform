@@ -1,80 +1,51 @@
-module Address = {
-  module Lenses = %lenses(type state = {street: string, city: string})
-  include Lenses
-  include ReForm.Make(Lenses)
+module SameAddress = {
+  @react.component
+  let make = () => {
+    let {value, handleChange} = CheckoutForm.useField(Billing)
 
-  let empty = {street: "", city: ""}
-  let parse = rules(_ => [On(Street, Rule.nonEmpty), On(City, Rule.nonEmpty)])
-
-  // Knows nothing about the forms that use it
-  module Fields = {
-    @react.component
-    let make = () => <>
-      <Field field=Street render={Ui.text(~label="Street")} />
-      <Field field=City render={Ui.text(~label="City")} />
-    </>
-  }
-}
-
-module Form = {
-  module Lenses = %lenses(
-    type state = {
-      shipping: Address.state,
-      // None: same as the shipping address
-      billing: option<Address.state>,
-    }
-  )
-  include Lenses
-  include ReForm.Make(Lenses)
-
-  let parse = rules(_ => [On(Shipping, Address.parse), On(Billing, Rule.optional(Address.parse))])
-
-  module NestedShipping = {
-    let make = nestedField(Shipping, Address.nested)
-  }
-  module NestedBilling = {
-    let make = nestedOptionField(Billing, Address.nested)
+    <label className="checkbox">
+      <input
+        type_="checkbox"
+        checked={value == None}
+        onChange={_ => handleChange(value == None ? Some(AddressForm.empty) : None)}
+      />
+      {"Bill to the same address"->React.string}
+    </label>
   }
 }
 
 @react.component
 let make = () => {
-  let form = Form.use(
-    ~initialState={shipping: Address.empty, billing: None},
-    ~parse=Form.parse,
-    ~onSubmit=Form.promise(async order => {
-      await Server.save(order)
+  let form = CheckoutForm.use(
+    ~initialState={shipping: AddressForm.empty, billing: None},
+    ~parse=CheckoutForm.parse,
+    ~onSubmit=CheckoutForm.promise(async values => {
+      await Server.save(values)
       Ok()
     }),
   )
 
-  <Form.Provider value=form>
+  <CheckoutForm.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
       <fieldset>
         <legend> {"Shipping address"->React.string} </legend>
-        <Form.NestedShipping>
-          <Address.Fields />
-        </Form.NestedShipping>
+
+        <CheckoutForm.Shipping>
+          <AddressFields />
+        </CheckoutForm.Shipping>
       </fieldset>
-      <Form.Field
-        field=Billing
-        render={({value, handleChange}) =>
-          <label className="checkbox">
-            <input
-              type_="checkbox"
-              checked={value == None}
-              onChange={_ => handleChange(value == None ? Some(Address.empty) : None)}
-            />
-            {"Bill to the same address"->React.string}
-          </label>}
-      />
-      <Form.NestedBilling>
+
+      <SameAddress />
+
+      // Renders nothing when the value is None
+      <CheckoutForm.Billing>
         <fieldset>
           <legend> {"Billing address"->React.string} </legend>
-          <Address.Fields />
+          <AddressFields />
         </fieldset>
-      </Form.NestedBilling>
-      <Ui.Submit label="Order" />
+      </CheckoutForm.Billing>
+
+      <button type_="submit"> {"Order"->React.string} </button>
     </form>
-  </Form.Provider>
+  </CheckoutForm.Provider>
 }

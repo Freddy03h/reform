@@ -4,11 +4,11 @@ description: "Autosave in the browser."
 ---
 
 import * as Form from "examples/src/Draft.res.mjs";
-import source from "examples/src/Draft.res?source";
+import draft from "examples/src/Draft.res?source";
 import Example from "@site/src/components/Example";
 
 Write something, wait a second and reload the page.
 
 The draft goes through `handleChange`, so the form knows that it is not published yet.
 
-<Example of={Form} source={source} name="Draft" />
+<Example of={Form} files={{ "Draft.res": draft }} />

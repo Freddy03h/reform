@@ -12,7 +12,7 @@ value, and [changes what surrounds it](https://freddy03h.github.io/reform/docs/g
 
 **[Documentation](https://freddy03h.github.io/reform/)** ·
 [Getting started](https://freddy03h.github.io/reform/docs/getting-started) ·
-[Twenty use cases](https://freddy03h.github.io/reform/docs/use-cases) ·
+[Use cases](https://freddy03h.github.io/reform/docs/use-cases) ·
 [API](https://freddy03h.github.io/reform/docs/api)
 
 ## Install
@@ -34,40 +34,67 @@ Add to `rescript.json`:
 ## Usage
 
 ```rescript
+// The form: what the user types, and what makes it valid
+
 module Form = {
-  module Lenses = %lenses(type state = {email: string, password: string})
+  module Lenses = %lenses(
+    type state = {
+      email: string,
+      password: string,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = rules(_ => [On(Email, Rule.email), On(Password, Rule.nonEmpty)])
+  let parse = rules(_ => [
+    On(Email, Rule.email),
+    On(Password, Rule.nonEmpty),
+  ])
 }
+
+// The component
 
 @react.component
 let make = () => {
   let form = Form.use(
     ~initialState={email: "", password: ""},
     ~parse=Form.parse,
-    ~onSubmit=async values => {
+    ~onSubmit=Form.promise(async values => {
       await Api.logIn(values)
       Ok()
-    },
+    }),
   )
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit>
-      <Form.Field field=Email render={MyInputs.text(~label="Email")} />
-      <Form.Field field=Password render={MyInputs.password(~label="Password")} />
-      <MyInputs.Submit />
+      <Form.Field
+        field=Email
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Email"->React.string}
+            <input value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      // The same for the password
+
+      <button type_="submit"> {"Log in"->React.string} </button>
     </form>
   </Form.Provider>
 }
 ```
 
-ReForm does not come with inputs. You write yours once, and they fit every form.
+ReForm renders nothing by itself, on the web as in React Native. Write
+[your own components](https://freddy03h.github.io/reform/docs/guides/components) once, and they fit
+every form.
 
 - Rules check and convert: the server function receives a `float`, not a string.
-- Forms nest in records, options, variants and lists, and know nothing about where they are used.
-- Errors always match the values, and follow the items of a list.
+- Forms nest in records, options, variants and arrays, and know nothing about where they are used.
+- Errors always match the values, and follow the items of an array.
+- Submitting is a side effect that can be cancelled, with a shortcut for promises.
 - A keystroke renders one input, whatever the size of the form.
 
 ## Development

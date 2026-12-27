@@ -15,7 +15,7 @@ const points = [
   ],
   [
     "Forms made of forms",
-    "Write an address once. Use it alone, as an option, in a variant or in a list, as deep as you need.",
+    "Write an address once. Use it alone, as an option, in a variant or in an array, as deep as you need.",
   ],
   [
     "Renders what changed",
@@ -24,7 +24,7 @@ const points = [
 ];
 
 // The form of the page, without the part that only displays it
-const rules = source.slice(0, source.indexOf("@react.component")).trim();
+const rules = source.slice(0, source.indexOf("// 3.")).trim();
 
 export default function Home() {
   return (
@@ -40,7 +40,7 @@ export default function Home() {
             <Link className="button button--primary button--lg" to="/docs/getting-started">
               Get started
             </Link>
-            <Link to="/docs/use-cases">See twenty forms</Link>
+            <Link to="/docs/use-cases">See the use cases</Link>
           </p>
         </header>
         <section className="home-demo" aria-label="Example">

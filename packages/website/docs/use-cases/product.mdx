@@ -4,11 +4,11 @@ description: "Strings in the inputs, numbers for the server."
 ---
 
 import * as Form from "examples/src/Product.res.mjs";
-import source from "examples/src/Product.res?source";
+import product from "examples/src/Product.res?source";
 import Example from "@site/src/components/Example";
 
 `parser` builds the `product` that `onSubmit` receives. A blank stock becomes `None`.
 
 Try `12abc` as a price: it is refused, not read as 12.
 
-<Example of={Form} source={source} name="Product" />
+<Example of={Form} files={{ "Product.res": product }} />

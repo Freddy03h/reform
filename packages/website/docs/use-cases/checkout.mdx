@@ -4,10 +4,23 @@ description: "The same form used twice, once optional."
 ---
 
 import * as Form from "examples/src/Checkout.res.mjs";
-import source from "examples/src/Checkout.res?source";
+import addressForm from "examples/src/AddressForm.res?source";
+import addressFields from "examples/src/AddressFields.res?source";
+import checkoutForm from "examples/src/CheckoutForm.res?source";
+import checkout from "examples/src/Checkout.res?source";
 import Example from "@site/src/components/Example";
 
-`Address` does not know that it is used here, nor how many times. `None` means "same address", and
+`AddressForm` does not know that it is used here, nor how many times. `None` means "same address", and
 the fields of the billing address only exist when there is one.
 
-<Example of={Form} source={source} name="Checkout" />
+This form is [split into files](../guides/splitting.md): one for each form, and the components apart.
+
+<Example
+  of={Form}
+  files={{
+    "AddressForm.res": addressForm,
+    "AddressFields.res": addressFields,
+    "CheckoutForm.res": checkoutForm,
+    "Checkout.res": checkout,
+  }}
+/>

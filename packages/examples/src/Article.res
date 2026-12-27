@@ -1,7 +1,16 @@
+// 1. The form: the button that was pressed is one of the values
+
 type intent = Draft | Publish
 
 module Form = {
-  module Lenses = %lenses(type state = {title: string, body: string, intent: intent})
+  module Lenses = %lenses(
+    type state = {
+      title: string,
+      body: string,
+      intent: intent,
+    }
+  )
+
   include Lenses
   include ReForm.Make(Lenses)
 
@@ -13,6 +22,8 @@ module Form = {
     }
   )
 }
+
+// 2. The component
 
 @react.component
 let make = () => {
@@ -27,12 +38,37 @@ let make = () => {
 
   <Form.Provider value=form>
     <form onSubmit=form.onSubmit noValidate=true>
-      <Form.Field field=Title render={Ui.text(~label="Title")} />
-      <Form.Field field=Body render={Ui.textarea(~label="Text")} />
-      // Runs before the submit of the form, which then sees the new intent
+      <Form.Field
+        field=Title
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Title"->React.string}
+            <input
+              type_="text"
+              value
+              onChange={event => ReForm.Helpers.handleChange(handleChange, event)}
+            />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      <Form.Field
+        field=Body
+        render={({value, error, handleChange}) => <>
+          <label>
+            {"Text"->React.string}
+            <textarea value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />
+          </label>
+          <p role="alert"> {error->Option.getOr("")->React.string} </p>
+        </>}
+      />
+
+      // `onClick` runs before the submit, which then sees the new intent
       <button type_="submit" className="secondary" onClick={_ => form.handleChange(Intent, Draft)}>
         {"Save the draft"->React.string}
       </button>
+
       <button type_="submit" onClick={_ => form.handleChange(Intent, Publish)}>
         {"Publish"->React.string}
       </button>

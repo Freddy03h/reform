@@ -1,5 +1,5 @@
 ---
-title: Nested forms and lists
+title: Nested forms and arrays
 description: "Write the form of an address once, and use it wherever there is an address."
 ---
 
@@ -54,19 +54,34 @@ Inside `<Order.Shipping>`, `Address.Field` reads and writes the shipping address
 ```rescript
 module AddressFields = {
   @react.component
-  let make = (~input) =>
-    <>
-      <Address.Field field=Street render=input />
-      <Address.Field field=City render=input />
-    </>
+  let make = () => <>
+    <Address.Field
+      field=Street
+      render={({value, handleChange}) =>
+        <input value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />}
+    />
+    <Address.Field
+      field=City
+      render={({value, handleChange}) =>
+        <input value onChange={event => ReForm.Helpers.handleChange(handleChange, event)} />}
+    />
+  </>
 }
 
-let fields = input =>
-  <>
-    <Order.Shipping> <AddressFields input /> </Order.Shipping>
-    <Order.Billing> <AddressFields input /> </Order.Billing>
-    <Order.Others> {(~index as _) => <AddressFields input />} </Order.Others>
+module OrderFields = {
+  @react.component
+  let make = () => <>
+    <Order.Shipping>
+      <AddressFields />
+    </Order.Shipping>
+
+    <Order.Billing>
+      <AddressFields />
+    </Order.Billing>
+
+    <Order.Others> {(~index as _) => <AddressFields />} </Order.Others>
   </>
+}
 ```
 
 There is one form, one status and one submit, held by the root. `nestedOptionField` renders nothing
@@ -75,9 +90,12 @@ when the value is `None`.
 Create these components once, at the top level of a module. Created while rendering, they would be
 new components every time, and their inputs would lose the focus.
 
-## Lists
+With several levels, give each form its own file: see
+[Splitting a form into files](./splitting.md).
 
-Inside the list, any component can change it:
+## Arrays
+
+Inside the array, any component can change it:
 
 ```rescript nocheck
 let order = Order.useFormExn()
@@ -89,7 +107,7 @@ order.arrayRemoveByIndex(Others, index)
 Errors, focus and local state follow each item when others are added, moved or removed. ReForm keeps
 the React keys for you.
 
-For a list of plain values there is no inner form. Use `ItemsAtExn(index)` as a field, with keys from
+For an array of plain values there is no inner form. Use `ItemsAtExn(index)` as a field, with keys from
 `useItemKeys`: see [Invite a team](../use-cases/team.mdx).
 
 ## Variants

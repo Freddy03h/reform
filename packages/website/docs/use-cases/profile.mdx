@@ -1,15 +1,16 @@
 ---
 title: Edit a profile
-description: "Unsaved changes, cancel, and what the server returned."
+description: "Unsaved changes, cancel, and what the server saved."
 ---
 
 import * as Form from "examples/src/Profile.res.mjs";
-import source from "examples/src/Profile.res?source";
+import profile from "examples/src/Profile.res?source";
 import Example from "@site/src/components/Example";
 
 Type a letter and erase it: there is nothing to save anymore. While there is, closing the tab asks for
 a confirmation.
 
-The server trims the text. `onSuccess` goes on with its answer: add spaces around the name and save.
+The text is trimmed before it is saved. After `send(Saved)`, the form goes on with the trimmed values:
+add spaces around the name and save.
 
-<Example of={Form} source={source} name="Profile" />
+<Example of={Form} files={{ "Profile.res": profile }} />

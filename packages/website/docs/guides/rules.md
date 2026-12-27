@@ -50,16 +50,16 @@ module Product = {
   include Lenses
   include ReForm.Make(Lenses)
 
-  let parse = parser((_, {check}) =>
-    switch (
-      check(Name, Rule.nonEmpty),
-      check(Price, Rule.float->Rule.andThen(positive)),
-      check(Stock, Rule.blank(Rule.int)),
-    ) {
+  let parse = parser((_, {check}) => {
+    let name = check(Name, Rule.nonEmpty)
+    let price = check(Price, Rule.float->Rule.andThen(positive))
+    let stock = check(Stock, Rule.blank(Rule.int))
+
+    switch (name, price, stock) {
     | (Some(name), Some(price), Some(stock)) => Some({name, price, stock}: product)
     | _ => None
     }
-  )
+  })
 }
 ```
 
@@ -67,6 +67,30 @@ module Product = {
 there is no `Float.fromString(…)->Option.getOrThrow` left to write.
 
 Check every field before the `switch`, as above, so that the user sees every error at once.
+
+## Converting one field among many
+
+`parser` also gives `rules`, for the fields that are sent as they were typed. A form of ten fields
+with a single number has a single field to convert:
+
+```rescript
+module Book = {
+  module Lenses = %lenses(type state = {title: string, author: string, price: string})
+  include Lenses
+  include ReForm.Make(Lenses)
+
+  let parse = parser((values, {check, rules}) => {
+    // Sent as they were typed
+    rules([On(Title, Rule.nonEmpty), On(Author, Rule.nonEmpty)])
+
+    // Converted
+    check(Price, Rule.float)->Option.map(price => (values, price))
+  })
+}
+```
+
+`onSubmit` receives the values with the price, and never runs while one of the `rules` refuses: what
+you return only counts when there is no error. See [Convert one field](../use-cases/book.mdx).
 
 ## Rules that come with ReForm
 
