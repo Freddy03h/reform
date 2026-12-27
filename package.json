@@ -22,5 +22,10 @@
   },
   "allowScripts": {
     "@freddy03h/lenses-ppx@7.1.0": true
+  },
+  "overrides": {
+    "rescript-react-native": {
+      "react-native": "npm:react-native-web@^0.22.0"
+    }
   }
 }

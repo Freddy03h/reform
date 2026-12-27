@@ -189,6 +189,12 @@
   margin-bottom: 0.3rem;
 }
 
+/* The React Native example has its own styles, made for a light screen */
+.example-form:has(> [class^="css-"]) {
+  background: #fff;
+  color-scheme: light;
+}
+
 .example-form label {
   display: block;
   font-size: 0.9rem;
@@ -254,7 +260,7 @@
   margin: 1rem 0;
 }
 
-.example-form button {
+.example-form button:not([class^="css-"]) {
   font: inherit;
   font-weight: 600;
   color: #fff;
@@ -266,7 +272,7 @@
   cursor: pointer;
 }
 
-.example-form button:hover:not(:disabled) {
+.example-form button:not([class^="css-"]):hover:not(:disabled) {
   background: #a60d3b;
 }
 

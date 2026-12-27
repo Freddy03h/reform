@@ -186,6 +186,24 @@ describe("Examples", () => {
     expect(page->texts("[role=status]"))->toEqual(["Saved"])
   })
 
+  test("Native: the same form, with React Native components", async () => {
+    let page = await start(<Examples.Native />)
+    let field = label => page->Dom.get(`input[aria-label="${label}"]`)
+    let submit = async () => {
+      await act(() => page->Dom.get("[role=button], button")->Dom.click)
+      await sleep(5)
+    }
+    let hasText = text => page->Dom.textContent->String.includes(text)
+    await submit()
+    expect((hasText("Required"), hasText("Must be a number")))->toEqual((true, true))
+    await act(() => field("Recipient")->Dom.setValue("Ada"))
+    await act(() => field("Weight (kg)")->Dom.setValue("1.5"))
+    await act(() => field("Fragile")->Dom.click)
+    expect((hasText("Required"), hasText("Must be a number")))->toEqual((false, false))
+    await submit()
+    expect(sent())->toEqual(Some(json({"recipient": "Ada", "weight": 1.5, "isFragile": true})))
+  })
+
   test("Username: checked while typing, a late answer is ignored", async () => {
     let page = await start(<Examples.Username />)
     await page->fill("Username", "ada")

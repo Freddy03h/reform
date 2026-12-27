@@ -34,6 +34,7 @@ export default {
         useCases("Nested forms and arrays", ["checkout", "invoice", "team", "survey"]),
         useCases("With a server or a browser", ["username", "dialog", "draft", "filters", "upload"]),
         useCases("Demanding forms", ["wizard", "stock", "accessible", "recipe"]),
+        useCases("Beyond the web", ["native"]),
       ],
     },
   ],

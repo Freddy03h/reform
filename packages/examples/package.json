@@ -5,7 +5,8 @@
     "@freddy03h/reform": "*",
     "@rescript/react": "^0.15.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "rescript-react-native": "^0.89.0"
   },
   "devDependencies": {
     "@freddy03h/lenses-ppx": "^7.1.0"
