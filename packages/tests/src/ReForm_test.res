@@ -58,6 +58,54 @@ describe("ReForm: submit", () => {
     expect(sent.contents)->toEqual([valid])
   })
 
+  // Refuses the whole form, and no field
+  let differ =
+    Parent.parse->Rule.andThen(
+      Rule.ensure(({title, subtitle}: Parent.state) => title != subtitle, "Write another subtitle"),
+    )
+  let repeated: Parent.state = {...valid, subtitle: valid.title}
+
+  test("onSubmitFail finds the error of the whole form in the status", async () => {
+    let messages = []
+    let tell = ({errors, formState}: Parent.api) =>
+      switch (formState, errors[0]) {
+      | (SubmitFailed(Some(message)), _) | (_, Some({message})) => messages->Array.push(message)
+      | _ => ()
+      }
+    let form = await mountParent(~initialState=repeated, ~parse=differ, ~onSubmitFail=tell)
+    await act(() => form().submit())
+    expect(form().errors)->toEqual([])
+    await act(() => form().handleChange(Title, ""))
+    await act(() => form().submit())
+    expect(messages)->toEqual(["Write another subtitle", "title required"])
+  })
+
+  test("asking before sending: only when nothing is wrong", async () => {
+    let (questions, sent) = (ref(0), ref(0))
+    let form = await mountParent(
+      ~initialState=repeated,
+      ~parse=differ,
+      ~onSubmit=async _ => {
+        sent := sent.contents + 1
+        Ok()
+      },
+    )
+    let confirm = (~onConfirm) => {
+      questions := questions.contents + 1
+      onConfirm()
+    }
+    let askThenSubmit = () =>
+      form().validateExcept([]) ? confirm(~onConfirm=form().submit) : form().submit()
+
+    await act(askThenSubmit)
+    expect((questions.contents, sent.contents))->toEqual((0, 0))
+    expect(form().formState)->toEqual(SubmitFailed(Some("Write another subtitle")))
+    await act(() => form().handleChange(Subtitle, "Other"))
+    await act(askThenSubmit)
+    expect((questions.contents, sent.contents))->toEqual((1, 1))
+    expect(form().formState)->toEqual(Valid)
+  })
+
   test("an invalid form is not sent and reports the failure", async () => {
     let (sent, failed) = (ref(0), ref(0))
     let form = await mountParent(

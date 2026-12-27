@@ -56,4 +56,5 @@ let parse =
 ```
 
 It has no field to be shown on, so it goes to the [status](./sending.md#status) as
-`SubmitFailed(Some(message))` when the user submits.
+`SubmitFailed(Some(message))` when the user submits. `form.errors` and `ReForm.useErrors()` do not list
+it: show it next to the submit button, from `ReForm.useStatus()`.

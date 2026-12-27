@@ -17,6 +17,9 @@ it. Expect to touch every form, with the compiler pointing at each place.
 | errors on change by default | on submit by default, see [Showing errors](./errors.md) |
 | `onSubmit=({state, send, raiseSubmitFailed}) => …` | `onSubmit=({output, form, send}) => …`, still a side effect |
 | `raiseSubmitFailed(Some("…"))` | `send(Failed("…"))` |
+| `onSubmitFail=({state}) => state.fieldsState…` | `onSubmitFail=({errors, formState}) => …`, see [When a rule refuses](./sending.md#when-a-rule-refuses) |
+| `use(…, ())` | `useForm(…)`, without the final `()` |
+| `<Provider value={Some(form)}>` | `<Provider value=form>` |
 | `form.values`, `form.formState` | the same |
 | `form.isSubmitting` | `form.formState == Submitting` |
 | `form.setFieldValue`, `form.setValues` | `form.handleChange`, `form.resetForm(~values)` |

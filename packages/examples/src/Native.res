@@ -3,14 +3,20 @@ open Style
 
 // 1. The form: the same as on the web
 
-type parcel = {recipient: string, weight: float, isFragile: bool}
+type parcel = {
+  weight: float,
+  isFragile: bool,
+  recipient: string,
+  city: string,
+}
 
 module Form = {
   module Lenses = %lenses(
     type state = {
-      recipient: string,
       weight: string,
       isFragile: bool,
+      recipient: string,
+      city: string,
     }
   )
 
@@ -18,12 +24,13 @@ module Form = {
   include ReForm.Make(Lenses)
 
   let parse = parser((values, {check}) => {
-    let recipient = check(Recipient, Rule.nonEmpty)
     let weight = check(Weight, Rule.float)
+    let recipient = check(Recipient, Rule.nonEmpty)
+    let city = check(City, Rule.nonEmpty)
 
-    switch (recipient, weight) {
-    | (Some(recipient), Some(weight)) =>
-      Some(({recipient, weight, isFragile: values.isFragile}: parcel))
+    switch (weight, recipient, city) {
+    | (Some(weight), Some(recipient), Some(city)) =>
+      Some(({weight, isFragile: values.isFragile, recipient, city}: parcel))
     | _ => None
     }
   })
@@ -42,6 +49,9 @@ let styles = StyleSheet.create({
 })
 
 // 3. The components
+
+let focus = (input: TextInput.ref) =>
+  input.current->Nullable.toOption->Option.forEach(TextInput.focus)
 
 module Submit = {
   @react.component
@@ -64,36 +74,40 @@ module Submit = {
 
 @react.component
 let make = () => {
+  let weightInput = TextInput.useRef()
+  let recipientInput = TextInput.useRef()
+  let cityInput = TextInput.useRef()
+
+  // A rule refused the input
+  let focusFirstError = (form: Form.api) =>
+    if form.getFieldError(Weight) != None {
+      focus(weightInput)
+    } else if form.getFieldError(Recipient) != None {
+      focus(recipientInput)
+    } else if form.getFieldError(City) != None {
+      focus(cityInput)
+    }
+
   let form = Form.useForm(
-    ~initialState={recipient: "", weight: "", isFragile: false},
+    ~initialState={weight: "", isFragile: false, recipient: "", city: ""},
     ~parse=Form.parse,
     ~onSubmit=Form.promise(async parcel => {
       await Server.save(parcel)
       Ok()
     }),
+    ~onSubmitFail=focusFirstError,
   )
 
   <Form.Provider value=form>
     <View>
       // `onChangeText` gives a string: `handleChange` fits as it is
       <Form.Field
-        field=Recipient
-        render={({value, error, handleChange}) =>
-          <View style={styles["field"]}>
-            <Text style={styles["label"]}> {"Recipient"->React.string} </Text>
-            <TextInput
-              style={styles["input"]} value onChangeText=handleChange ariaLabel="Recipient"
-            />
-            <Text style={styles["error"]}> {error->Option.getOr("")->React.string} </Text>
-          </View>}
-      />
-
-      <Form.Field
         field=Weight
         render={({value, error, handleChange}) =>
           <View style={styles["field"]}>
             <Text style={styles["label"]}> {"Weight (kg)"->React.string} </Text>
             <TextInput
+              ref=weightInput
               style={styles["input"]}
               value
               onChangeText=handleChange
@@ -110,6 +124,46 @@ let make = () => {
           <View style={styles["row"]}>
             <Switch value onValueChange=handleChange ariaLabel="Fragile" />
             <Text> {"Fragile"->React.string} </Text>
+          </View>}
+      />
+
+      // The key of the keyboard goes to the next input… (the numeric keyboard of iOS has no such key)
+      <Form.Field
+        field=Recipient
+        render={({value, error, handleChange}) =>
+          <View style={styles["field"]}>
+            <Text style={styles["label"]}> {"Recipient"->React.string} </Text>
+            <TextInput
+              ref=recipientInput
+              style={styles["input"]}
+              value
+              onChangeText=handleChange
+              ariaLabel="Recipient"
+              returnKeyType=#next
+              submitBehavior=#submit
+              onSubmitEditing={_ => focus(cityInput)}
+            />
+            <Text style={styles["error"]}> {error->Option.getOr("")->React.string} </Text>
+          </View>}
+      />
+
+      // … and the last one submits
+      <Form.Field
+        field=City
+        render={({value, error, handleChange}) =>
+          <View style={styles["field"]}>
+            <Text style={styles["label"]}> {"City"->React.string} </Text>
+            <TextInput
+              ref=cityInput
+              style={styles["input"]}
+              value
+              onChangeText=handleChange
+              ariaLabel="City"
+              returnKeyType=#go
+              submitBehavior=#submit
+              onSubmitEditing={_ => form.submit()}
+            />
+            <Text style={styles["error"]}> {error->Option.getOr("")->React.string} </Text>
           </View>}
       />
 

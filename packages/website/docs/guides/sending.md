@@ -64,6 +64,11 @@ Written directly inside `Form.useForm(~onSubmit=…)`, the function needs no ann
 | `send(Saved)` | the values become the saved ones, and the form is `Valid` |
 | `send(Refused([Form.issue(field, "…")]))` | shows errors on their fields |
 | `send(Failed("…"))` | an error on the whole form, found in its [status](#status) |
+| `send(Refused([]))` | failed, without a message: the form is `SubmitFailed(None)` |
+
+Use the last one when your application already told the user, with a toast or an alert, or when the
+user gave up while sending, by closing a payment sheet for instance. The input is kept, and the form
+can be sent again.
 
 What comes next is written right after `send`: empty the form with `form.resetForm(~values)`, close a
 dialog, go to another page. Without `~values`, `resetForm()` goes back to the last saved values.
@@ -92,7 +97,7 @@ for them:
 })
 ```
 
-`Ok()` sends `Saved`, `Error` sends `Refused`. A rejected promise makes the form
+`Ok()` sends `Saved`, `Error` sends `Refused`, so `Error([])` fails without a message. A rejected promise makes the form
 `SubmitFailed(None)`, and the exception goes to the console.
 
 The type of the values, `(values: Form.state)`, is only needed when you read their fields. Without it, the compiler does not
@@ -134,6 +139,36 @@ page.
 
 `onSubmit` does not run. `~onSubmitFail` receives the form instead, for instance to
 [focus the first error](../use-cases/accessible.mdx).
+
+`errors` only holds the errors that belong to a field. The one of a rule on
+[the whole form](./errors.md#an-error-on-the-whole-form) is in `formState`. To tell the user about
+any of them, read both:
+
+```rescript nocheck
+~onSubmitFail=({errors, formState}) =>
+  switch (formState, errors[0]) {
+  | (SubmitFailed(Some(message)), _) | (_, Some({message})) => alert(message)
+  | _ => ()
+  }
+```
+
+## Asking before sending
+
+To ask "Delete this account?", ask before the submit rather than in `onSubmit`: while the question is
+open, nothing is being sent.
+
+```rescript nocheck
+let askThenSubmit = () =>
+  if form.validateExcept([]) {
+    confirm(~onConfirm=form.submit)
+  } else {
+    form.submit()
+  }
+```
+
+`confirm` is your own dialog. `validateExcept([])` checks every field, since it excludes none. When
+something is wrong there is nothing to ask: `submit` shows the errors and calls `~onSubmitFail`, as
+usual.
 
 ## Outside of a submit
 

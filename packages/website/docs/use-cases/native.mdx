@@ -13,6 +13,10 @@ import Example from "@site/src/components/Example";
 Nothing changes in the form. `onChangeText` and `onValueChange` give a value, so `handleChange` fits
 as it is, and a button calls `form.submit()` since there is no `<form>`.
 
+The keyboard and the focus are the business of your inputs, so they go through refs: the key of the
+keyboard moves to the next input, the last one submits, and a refused submit goes back to the first
+error.
+
 The components come from [rescript-react-native](https://github.com/rescript-react-native/rescript-react-native).
 Here, [react-native-web](https://necolas.github.io/react-native-web/) renders them in
 the page. The same source is meant for iOS and Android, where it has not been tried yet.

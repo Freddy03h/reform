@@ -143,12 +143,47 @@ And to combine them:
 | `optional(rule)` | `None` is fine, otherwise `rule` applies |
 | `array(rule)` | applies `rule` to every item |
 
+`withError` replaces every message of the rule before it. After `andThen`, that means both messages, so
+put it right after the rule it is about:
+
+```rescript
+let password =
+  ReForm.Rule.nonEmpty
+  ->ReForm.Rule.withError("Choose a password")
+  ->ReForm.Rule.andThen(
+    ReForm.Rule.ensure(value => value->String.length >= 8, "At least 8 characters"),
+  )
+```
+
 There is no rule for lengths, dates or phone numbers: `ensure` with your own message is one line.
 A schema of Zod, Valibot or Sury can be a rule too: see [Schema libraries](./schemas.md).
 
+## The rules of your application
+
+ReForm only brings the rules that most forms need, with messages in English. When several forms share
+a check or a wording, write your own once, in a file of your application:
+
+```rescript title="Rules.res"
+open ReForm.Rule
+
+let required = nonEmpty->withError("Champ obligatoire")
+
+let minLength = length =>
+  ensure(
+    value => value->String.length >= length,
+    `Au moins ${length->Int.toString} caractères`,
+  )
+```
+
+A form uses them like any other rule:
+
+```rescript nocheck
+On(Password, Rules.required->Rule.andThen(Rules.minLength(8)))
+```
+
 ## Translated messages
 
-Messages are strings. Build the rules inside a function that receives your translations, and call it
+When the language can change while the application runs, build the rules inside a function that receives your translations, and call it
 where you call `useForm`:
 
 ```rescript

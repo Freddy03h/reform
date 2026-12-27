@@ -222,14 +222,25 @@ versions->Array.forEach(version =>
           await sleep(5)
         }
         let hasText = text => page->Dom.textContent->String.includes(text)
+        let focused = () => Dom.activeElement->Dom.getAttribute("aria-label")
         await submit()
         expect((hasText("Required"), hasText("Must be a number")))->toEqual((true, true))
-        await act(() => field("Recipient")->Dom.setValue("Ada"))
+        expect(focused())->toEqual(Some("Weight (kg)"))
         await act(() => field("Weight (kg)")->Dom.setValue("1.5"))
+        await act(() => field("Recipient")->Dom.setValue("Ada"))
+        await act(() => field("Recipient")->Dom.pressKey("Enter"))
+        expect(focused())->toEqual(Some("City"))
+        await act(() => field("Recipient")->Dom.focus)
+        await act(() => field("City")->Dom.pressKey("Enter"))
+        expect(focused())->toEqual(Some("City"))
+        await act(() => field("City")->Dom.setValue("Paris"))
         await act(() => field("Fragile")->Dom.click)
         expect((hasText("Required"), hasText("Must be a number")))->toEqual((false, false))
-        await submit()
-        expect(sent())->toEqual(Some(json({"recipient": "Ada", "weight": 1.5, "isFragile": true})))
+        await act(() => field("City")->Dom.pressKey("Enter"))
+        await sleep(5)
+        expect(sent())->toEqual(
+          Some(json({"weight": 1.5, "isFragile": true, "recipient": "Ada", "city": "Paris"})),
+        )
       },
     )
 

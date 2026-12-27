@@ -13,12 +13,24 @@ let styles = StyleSheet.create({
   "buttonText": s({color: "white", fontWeight: #600, textAlign: #center}),
 })
 
-let text = (~label, ~keyboardType=?) =>
+let focus = (input: TextInput.ref) =>
+  input.current->Nullable.toOption->Option.forEach(TextInput.focus)
+
+// `onEnter` is what the key of the keyboard does: go to the next input, or submit
+let text = (~label, ~inputRef=?, ~keyboardType=?, ~returnKeyType=?, ~onEnter=() => ()) =>
   ({value, error, handleChange}: ReForm.fieldInterface<string>) =>
     <View style={styles["field"]}>
       <Text style={styles["label"]}> {label->React.string} </Text>
       <TextInput
-        style={styles["input"]} value onChangeText=handleChange ariaLabel=label ?keyboardType
+        ref=?inputRef
+        style={styles["input"]}
+        value
+        onChangeText=handleChange
+        ariaLabel=label
+        ?keyboardType
+        ?returnKeyType
+        submitBehavior=#submit
+        onSubmitEditing={_ => onEnter()}
       />
       <Text style={styles["error"]}> {error->Option.getOr("")->React.string} </Text>
     </View>
