@@ -3,13 +3,15 @@ title: Reusable components
 description: "Write your inputs and your submit button once, and use them in every form."
 ---
 
-import * as Reusable from "examples/src/Reusable.res.mjs";
-import reusable from "examples/src/Reusable.res?source";
-import fields from "examples/src/Fields.res?source";
+import * as Reusable from "short-examples/src/Reusable.res.mjs";
+import reusable from "short-examples/src/Reusable.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
-ReForm has no component for inputs: it cannot guess your markup, nor your design. The use cases repeat
-their HTML, so that each one can be read alone. In an application, write yours once.
+ReForm has no component for inputs: it cannot guess your markup, nor your design. You can write HTML in
+each `render`, and it is a fine way to begin. Once the same lines come back, write them once.
+
+Every [use case](../use-cases/index.md) shows both versions of the same form.
 
 It works because what a field gives depends on the type of its value, never on the form:
 
@@ -76,6 +78,7 @@ inputs are then reused together.
 
 ## All together
 
-`Fields.res` belongs to this example, not to ReForm. Copy it and change it as you like.
+`Fields.res` belongs to these examples, not to ReForm. All the use cases share it. Copy it and change it
+as you like.
 
 <Example of={Reusable} files={{ "Fields.res": fields, "Reusable.res": reusable }} />

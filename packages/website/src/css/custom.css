@@ -185,7 +185,7 @@
   margin: 0;
 }
 
-.example-form :is(label, input):has(+ p[role="alert"]:not(:empty)) {
+.example-form :is(label, input, textarea, select):has(+ p[role="alert"]:not(:empty)) {
   margin-bottom: 0.3rem;
 }
 
@@ -202,8 +202,13 @@
   margin-bottom: 1rem;
 }
 
+/* An input after its label, instead of inside: the same space as above */
 .example-form label[for] {
   margin-bottom: 0.3rem;
+}
+
+.example-form label[for] + :is(input, textarea, select) {
+  margin-bottom: 1rem;
 }
 
 .example-form label.checkbox {

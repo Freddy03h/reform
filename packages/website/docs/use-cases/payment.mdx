@@ -8,6 +8,9 @@ import cardForm from "examples/src/CardForm.res?source";
 import transferForm from "examples/src/TransferForm.res?source";
 import paymentForm from "examples/src/PaymentForm.res?source";
 import payment from "examples/src/Payment.res?source";
+import * as ShortForm from "short-examples/src/Payment.res.mjs";
+import shortPayment from "short-examples/src/Payment.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 The type says it all: a payment is a card, a transfer or nothing more. A card without a number cannot
@@ -24,5 +27,15 @@ This form is [split into files](../guides/splitting.md): one for each form, and 
     "TransferForm.res": transferForm,
     "PaymentForm.res": paymentForm,
     "Payment.res": payment,
+  }}
+  short={{
+    of: ShortForm,
+    files: {
+      "CardForm.res": cardForm,
+      "TransferForm.res": transferForm,
+      "PaymentForm.res": paymentForm,
+      "Payment.res": shortPayment,
+      "Fields.res": fields,
+    },
   }}
 />

@@ -4,10 +4,33 @@ import TabItem from "@theme/TabItem";
 import Tabs from "@theme/Tabs";
 import { received } from "examples/src/Server.res.mjs";
 
-// A live form with what the server received, then its source: `files` gives the text of each file
-export default function Example({ of: { make: Form }, files }) {
-  const [sent, setSent] = useState();
+// The text of each file, in tabs when there are several
+function Sources({ files }) {
   const sources = Object.entries(files);
+
+  if (sources.length === 1) {
+    const [[name, source]] = sources;
+    return (
+      <CodeBlock language="rescript" title={name}>
+        {source}
+      </CodeBlock>
+    );
+  }
+
+  return (
+    <Tabs>
+      {sources.map(([name, source]) => (
+        <TabItem key={name} value={name}>
+          <CodeBlock language="rescript">{source}</CodeBlock>
+        </TabItem>
+      ))}
+    </Tabs>
+  );
+}
+
+// A live form with what the server received, then its source
+function Live({ of: { make: Form }, files }) {
+  const [sent, setSent] = useState();
 
   useEffect(() => {
     received.contents = setSent;
@@ -17,7 +40,7 @@ export default function Example({ of: { make: Form }, files }) {
   }, []);
 
   return (
-    <div className="example">
+    <>
       <div className="example-form">
         <Form />
       </div>
@@ -27,18 +50,26 @@ export default function Example({ of: { make: Form }, files }) {
           <pre>{JSON.stringify(sent, (_, value) => (value === undefined ? null : value), 2)}</pre>
         </div>
       )}
-      {sources.length === 1 ? (
-        <CodeBlock language="rescript" title={sources[0][0]}>
-          {sources[0][1]}
-        </CodeBlock>
-      ) : (
-        <Tabs>
-          {sources.map(([name, source]) => (
-            <TabItem key={name} value={name}>
-              <CodeBlock language="rescript">{source}</CodeBlock>
-            </TabItem>
-          ))}
+      <Sources files={files} />
+    </>
+  );
+}
+
+// `short` is the same form, written with reusable components. The choice is kept from page to page.
+export default function Example({ short, ...plain }) {
+  return (
+    <div className="example">
+      {short ? (
+        <Tabs lazy groupId="example-version">
+          <TabItem value="html" label={short.plainLabel ?? "Plain HTML"} default>
+            <Live {...plain} />
+          </TabItem>
+          <TabItem value="components" label="With your components">
+            <Live {...short} />
+          </TabItem>
         </Tabs>
+      ) : (
+        <Live {...plain} />
       )}
     </div>
   );

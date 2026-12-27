@@ -5,6 +5,9 @@ description: "Ask the server while the user types."
 
 import * as Form from "examples/src/Username.res.mjs";
 import username from "examples/src/Username.res?source";
+import * as ShortForm from "short-examples/src/Username.res.mjs";
+import shortUsername from "short-examples/src/Username.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 `ada`, `grace` and `admin` are taken. A component watches the value, waits until the user stops, and
@@ -12,4 +15,14 @@ calls `addErrors`. A late answer about an older value is dropped.
 
 The server decides again on submit, since someone may have been faster.
 
-<Example of={Form} files={{ "Username.res": username }} />
+<Example
+  of={Form}
+  files={{ "Username.res": username }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Username.res": shortUsername,
+      "Fields.res": fields,
+    },
+  }}
+/>

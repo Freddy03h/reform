@@ -5,6 +5,9 @@ description: "A field that depends on another one, and errors when leaving a fie
 
 import * as Form from "examples/src/SignUp.res.mjs";
 import signUp from "examples/src/SignUp.res?source";
+import * as ShortForm from "short-examples/src/SignUp.res.mjs";
+import shortSignUp from "short-examples/src/SignUp.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 The rule of the confirmation reads `password`. Change the password last: the error comes back on the
@@ -12,4 +15,14 @@ confirmation, although nobody touched it.
 
 The inputs call `validate` when the user leaves them, unless they are empty.
 
-<Example of={Form} files={{ "SignUp.res": signUp }} />
+<Example
+  of={Form}
+  files={{ "SignUp.res": signUp }}
+  short={{
+    of: ShortForm,
+    files: {
+      "SignUp.res": shortSignUp,
+      "Fields.res": fields,
+    },
+  }}
+/>

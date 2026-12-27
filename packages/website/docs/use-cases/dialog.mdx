@@ -5,6 +5,9 @@ description: "A dialog that closes before the server answers."
 
 import * as Form from "examples/src/Dialog.res.mjs";
 import dialog from "examples/src/Dialog.res?source";
+import * as ShortForm from "short-examples/src/Dialog.res.mjs";
+import shortDialog from "short-examples/src/Dialog.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 `onSubmit` returns the function that cancels its request. Send the invitation and close the dialog
@@ -12,4 +15,14 @@ before the answer: ReForm calls it, since the form leaves the page.
 
 The same happens when the form is reset.
 
-<Example of={Form} files={{ "Dialog.res": dialog }} />
+<Example
+  of={Form}
+  files={{ "Dialog.res": dialog }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Dialog.res": shortDialog,
+      "Fields.res": fields,
+    },
+  }}
+/>

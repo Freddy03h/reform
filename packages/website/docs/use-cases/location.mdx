@@ -5,9 +5,22 @@ description: "Options that depend on another field."
 
 import * as Form from "examples/src/Location.res.mjs";
 import location from "examples/src/Location.res?source";
+import * as ShortForm from "short-examples/src/Location.res.mjs";
+import shortLocation from "short-examples/src/Location.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 Changing the country empties the city in the same event. No effect, and no render where both do not
 match.
 
-<Example of={Form} files={{ "Location.res": location }} />
+<Example
+  of={Form}
+  files={{ "Location.res": location }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Location.res": shortLocation,
+      "Fields.res": fields,
+    },
+  }}
+/>

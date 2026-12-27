@@ -5,10 +5,23 @@ description: "Strings in the inputs, numbers for the server."
 
 import * as Form from "examples/src/Product.res.mjs";
 import product from "examples/src/Product.res?source";
+import * as ShortForm from "short-examples/src/Product.res.mjs";
+import shortProduct from "short-examples/src/Product.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 `parser` builds the `product` that `onSubmit` receives. A blank stock becomes `None`.
 
 Try `12abc` as a price: it is refused, not read as 12.
 
-<Example of={Form} files={{ "Product.res": product }} />
+<Example
+  of={Form}
+  files={{ "Product.res": product }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Product.res": shortProduct,
+      "Fields.res": fields,
+    },
+  }}
+/>

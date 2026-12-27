@@ -5,10 +5,23 @@ description: "Two required fields: the shortest useful form."
 
 import * as Form from "examples/src/Login.res.mjs";
 import login from "examples/src/Login.res?source";
+import * as ShortForm from "short-examples/src/Login.res.mjs";
+import shortLogin from "short-examples/src/Login.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 The rules only check the values, so `rules` is enough and `onSubmit` receives what was typed.
 
 Submit it empty, then fix one field: its error leaves at once, the other one stays.
 
-<Example of={Form} files={{ "Login.res": login }} />
+<Example
+  of={Form}
+  files={{ "Login.res": login }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Login.res": shortLogin,
+      "Fields.res": fields,
+    },
+  }}
+/>

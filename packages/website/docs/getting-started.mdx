@@ -5,6 +5,9 @@ description: "Install ReForm and write a first form."
 
 import * as Login from "examples/src/Login.res.mjs";
 import login from "examples/src/Login.res?source";
+import * as ShortLogin from "short-examples/src/Login.res.mjs";
+import shortLogin from "short-examples/src/Login.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 ## Install
@@ -64,7 +67,14 @@ something else, such as a string into a number: see [Rules and conversions](./gu
 The second part is a React component. It creates the form, gives it to its fields, and says what to do
 once the values are valid.
 
-<Example of={Login} files={{ "Login.res": login }} />
+<Example
+  of={Login}
+  files={{ "Login.res": login }}
+  short={{
+    of: ShortLogin,
+    files: { "Login.res": shortLogin, "Fields.res": fields },
+  }}
+/>
 
 - `Form.useForm` creates the form, a reducer with side effects: see
   [How it works](./guides/how-it-works.md).
@@ -76,4 +86,4 @@ once the values are valid.
   render with them is up to you.
 
 ReForm has no component for inputs. The examples of this site repeat plain HTML so that nothing is
-hidden; your application would rather have [its own components](./guides/components.mdx).
+hidden, then show the same form with [components of your own](./guides/components.mdx).

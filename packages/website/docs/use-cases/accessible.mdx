@@ -5,9 +5,22 @@ description: "Focus the first error, list the others."
 
 import * as Form from "examples/src/Accessible.res.mjs";
 import accessible from "examples/src/Accessible.res?source";
+import * as ShortForm from "short-examples/src/Accessible.res.mjs";
+import shortAccessible from "short-examples/src/Accessible.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 A failed submit moves the focus to the first invalid field. The error is read with the field, thanks to
 `aria-describedby`, and the list gives access to every other one.
 
-<Example of={Form} files={{ "Accessible.res": accessible }} />
+<Example
+  of={Form}
+  files={{ "Accessible.res": accessible }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Accessible.res": shortAccessible,
+      "Fields.res": fields,
+    },
+  }}
+/>

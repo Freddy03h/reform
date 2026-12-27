@@ -5,9 +5,22 @@ description: "Check one step at a time."
 
 import * as Form from "examples/src/Wizard.res.mjs";
 import wizard from "examples/src/Wizard.res?source";
+import * as ShortForm from "short-examples/src/Wizard.res.mjs";
+import shortWizard from "short-examples/src/Wizard.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 There is one form for all the steps, and each step shows some of its fields. "Next" only checks those,
 so the next step does not open full of errors.
 
-<Example of={Form} files={{ "Wizard.res": wizard }} />
+<Example
+  of={Form}
+  files={{ "Wizard.res": wizard }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Wizard.res": shortWizard,
+      "Fields.res": fields,
+    },
+  }}
+/>

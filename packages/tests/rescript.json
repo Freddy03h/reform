@@ -21,7 +21,8 @@
   "dependencies": [
     "@rescript/react",
     "@freddy03h/reform",
-    "examples"
+    "examples",
+    "short-examples"
   ],
   "warnings": {
     "number": "-26-27"

@@ -5,9 +5,22 @@ description: "A file, with its type and size."
 
 import * as Form from "examples/src/Upload.res.mjs";
 import upload from "examples/src/Upload.res?source";
+import * as ShortForm from "short-examples/src/Upload.res.mjs";
+import shortUpload from "short-examples/src/Upload.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 A file is a value like any other. `Rule.required` turns `option<File.t>` into `File.t`: what is sent
 always has a picture.
 
-<Example of={Form} files={{ "Upload.res": upload }} />
+<Example
+  of={Form}
+  files={{ "Upload.res": upload }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Upload.res": shortUpload,
+      "Fields.res": fields,
+    },
+  }}
+/>

@@ -12,3 +12,4 @@ external knownDefect: (string, unit => promise<unit>) => unit = "fails"
 
 @module("vitest") external expect: 'a => assertion<'a> = "expect"
 @send external toEqual: (assertion<'a>, 'a) => unit = "toEqual"
+@send external toContain: (assertion<string>, string) => unit = "toContain"

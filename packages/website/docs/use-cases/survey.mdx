@@ -8,6 +8,10 @@ import questionForm from "examples/src/QuestionForm.res?source";
 import questionFields from "examples/src/QuestionFields.res?source";
 import surveyForm from "examples/src/SurveyForm.res?source";
 import survey from "examples/src/Survey.res?source";
+import * as ShortForm from "short-examples/src/Survey.res.mjs";
+import shortQuestionFields from "short-examples/src/QuestionFields.res?source";
+import shortSurvey from "short-examples/src/Survey.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 A question holds choices, a survey holds questions. Each level only deals with its own array.
@@ -21,5 +25,15 @@ This form is [split into files](../guides/splitting.md): one for each form, and 
     "QuestionFields.res": questionFields,
     "SurveyForm.res": surveyForm,
     "Survey.res": survey,
+  }}
+  short={{
+    of: ShortForm,
+    files: {
+      "QuestionForm.res": questionForm,
+      "QuestionFields.res": shortQuestionFields,
+      "SurveyForm.res": surveyForm,
+      "Survey.res": shortSurvey,
+      "Fields.res": fields,
+    },
   }}
 />

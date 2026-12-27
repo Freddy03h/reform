@@ -13,6 +13,7 @@
   "dependencies": [
     "@freddy03h/reform",
     "examples",
+    "short-examples",
     "tests"
   ]
 }

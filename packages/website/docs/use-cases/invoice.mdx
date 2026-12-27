@@ -7,6 +7,9 @@ import * as Form from "examples/src/Invoice.res.mjs";
 import lineForm from "examples/src/LineForm.res?source";
 import invoiceForm from "examples/src/InvoiceForm.res?source";
 import invoice from "examples/src/Invoice.res?source";
+import * as ShortForm from "short-examples/src/Invoice.res.mjs";
+import shortInvoice from "short-examples/src/Invoice.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 The total reads the lines in `form.values`, like any React state.
@@ -21,5 +24,14 @@ This form is [split into files](../guides/splitting.md): one for each form, and 
     "LineForm.res": lineForm,
     "InvoiceForm.res": invoiceForm,
     "Invoice.res": invoice,
+  }}
+  short={{
+    of: ShortForm,
+    files: {
+      "LineForm.res": lineForm,
+      "InvoiceForm.res": invoiceForm,
+      "Invoice.res": shortInvoice,
+      "Fields.res": fields,
+    },
   }}
 />

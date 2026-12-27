@@ -5,6 +5,9 @@ description: "Unsaved changes, cancel, and what the server saved."
 
 import * as Form from "examples/src/Profile.res.mjs";
 import profile from "examples/src/Profile.res?source";
+import * as ShortForm from "short-examples/src/Profile.res.mjs";
+import shortProfile from "short-examples/src/Profile.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 Type a letter and erase it: there is nothing to save anymore. While there is, closing the tab asks for
@@ -13,4 +16,14 @@ a confirmation.
 The text is trimmed before it is saved. After `send(Saved)`, the form goes on with the trimmed values:
 add spaces around the name and save.
 
-<Example of={Form} files={{ "Profile.res": profile }} />
+<Example
+  of={Form}
+  files={{ "Profile.res": profile }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Profile.res": shortProfile,
+      "Fields.res": fields,
+    },
+  }}
+/>

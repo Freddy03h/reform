@@ -5,9 +5,22 @@ description: "Stars and tags."
 
 import * as Form from "examples/src/Recipe.res.mjs";
 import recipe from "examples/src/Recipe.res?source";
+import * as ShortForm from "short-examples/src/Recipe.res.mjs";
+import shortRecipe from "short-examples/src/Recipe.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 Anything that has a value and a function to change it is an input. What is being typed in the tag input
 is not a tag yet, so it stays in the component.
 
-<Example of={Form} files={{ "Recipe.res": recipe }} />
+<Example
+  of={Form}
+  files={{ "Recipe.res": recipe }}
+  short={{
+    of: ShortForm,
+    files: {
+      "Recipe.res": shortRecipe,
+      "Fields.res": fields,
+    },
+  }}
+/>

@@ -8,6 +8,10 @@ import addressForm from "examples/src/AddressForm.res?source";
 import addressFields from "examples/src/AddressFields.res?source";
 import checkoutForm from "examples/src/CheckoutForm.res?source";
 import checkout from "examples/src/Checkout.res?source";
+import * as ShortForm from "short-examples/src/Checkout.res.mjs";
+import shortAddressFields from "short-examples/src/AddressFields.res?source";
+import shortCheckout from "short-examples/src/Checkout.res?source";
+import fields from "short-examples/src/Fields.res?source";
 import Example from "@site/src/components/Example";
 
 `AddressForm` does not know that it is used here, nor how many times. `None` means "same address", and
@@ -22,5 +26,15 @@ This form is [split into files](../guides/splitting.md): one for each form, and 
     "AddressFields.res": addressFields,
     "CheckoutForm.res": checkoutForm,
     "Checkout.res": checkout,
+  }}
+  short={{
+    of: ShortForm,
+    files: {
+      "AddressForm.res": addressForm,
+      "AddressFields.res": shortAddressFields,
+      "CheckoutForm.res": checkoutForm,
+      "Checkout.res": shortCheckout,
+      "Fields.res": fields,
+    },
   }}
 />

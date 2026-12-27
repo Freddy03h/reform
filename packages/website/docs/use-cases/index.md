@@ -3,9 +3,16 @@ title: Use cases
 description: "Complete forms, with their source."
 ---
 
-Each page is a form you can use, followed by all of its code. The inputs are plain HTML, repeated in
-every example so that nothing is hidden. In your application you would write them once, as
-[Reusable components](../guides/components.mdx) shows.
+Each page is a form you can use, followed by all of its code, in two versions:
+
+- **Plain HTML** repeats the inputs, so that nothing is hidden. It shows what ReForm gives to each of
+  them, and that you need no component to begin.
+- **With your components** is the same form, with inputs written once in `Fields.res`. This is what a
+  real application looks like: usually one line for each field.
+  [Reusable components](../guides/components.mdx) explains how to write yours.
+
+Both do the same thing: take the one you prefer. The large table only has one version, since its input
+is a component already.
 
 The server is a function that waits a little, then shows what it received.
 
@@ -52,7 +59,7 @@ The server is a function that waits a little, then shows what it received.
 | | |
 | --- | --- |
 | [A form in steps](./wizard.mdx) | Check one step at a time. |
-| [A large table](./stock.mdx) | 400 inputs, without anything to optimize. |
+| [A large table](./stock.mdx) | 400 inputs, with one `React.memo`. |
 | [Accessible errors](./accessible.mdx) | Focus the first error, list the others. |
 | [Custom inputs](./recipe.mdx) | Stars and tags. |
 
